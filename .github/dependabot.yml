@@ -12,7 +12,7 @@ updates:
           - "*"
 
   - package-ecosystem: gomod
-    directory: /go
+    directory: /gopinionated-lint
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

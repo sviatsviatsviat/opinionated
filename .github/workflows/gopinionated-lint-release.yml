@@ -1,0 +1,115 @@
+name: gopinionated-lint release
+
+permissions:
+  contents: write
+
+on:
+  push:
+    tags:
+      - "gopinionated-lint/v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Require tag on main
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$tag" origin/main; then
+            echo "refusing to release ${tag}: commit is not on origin/main" >&2
+            git rev-parse --short "$tag" origin/main >&2
+            exit 1
+          fi
+
+      # The tag is gopinionated-lint/vX.Y.Z; gopinionated-lint/CHANGELOG.md heads the section [vX.Y.Z].
+      - name: Extract release notes
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          mkdir -p dist
+          bash .github/scripts/changelog-section.sh "${tag#gopinionated-lint/}" gopinionated-lint/CHANGELOG.md > dist/notes.md
+          if ! grep -q '[^[:space:]]' dist/notes.md; then
+            echo "empty changelog section for ${tag}" >&2
+            exit 1
+          fi
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: gopinionated-lint/go.mod
+          cache-dependency-path: gopinionated-lint/go.sum
+
+      - name: Install golangci-lint
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+
+      # custom-gcl is golangci-lint, at the version in gopinionated-lint/.custom-gcl.yml, with
+      # the plugins of the tagged gopinionated-lint module. golangci-lint is GPL-3.0, so its
+      # license travels with the binary, beside this repository's.
+      - name: Build custom-gcl archives
+        working-directory: gopinionated-lint
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#gopinionated-lint/}"
+          gcl_version=$(sed -n 's/^version: //p' .custom-gcl.yml)
+          gcl_dir=$(go mod download -json "github.com/golangci/golangci-lint/v2@${gcl_version}" | jq -r .Dir)
+          dist="${GITHUB_WORKSPACE}/dist"
+          targets=(
+            linux/amd64
+            linux/arm64
+            darwin/amd64
+            darwin/arm64
+            windows/amd64
+          )
+          for target in "${targets[@]}"; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            stage="$(mktemp -d)"
+            GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 golangci-lint custom --destination "$stage" --name custom-gcl
+            # golangci-lint custom names the binary for the host, not GOOS.
+            bin=custom-gcl
+            if [[ "$os" == windows ]]; then
+              bin=custom-gcl.exe
+              mv "$stage/custom-gcl" "$stage/$bin"
+            fi
+            cp ../LICENSE "$stage/LICENSE"
+            cp "$gcl_dir/LICENSE" "$stage/LICENSE-golangci-lint"
+            files=("$bin" LICENSE LICENSE-golangci-lint)
+            if [[ "$os" == windows ]]; then
+              (cd "$stage" && zip -q "${dist}/custom-gcl_${version}_${os}_${arch}.zip" "${files[@]}")
+            else
+              tar -C "$stage" -czf "${dist}/custom-gcl_${version}_${os}_${arch}.tar.gz" "${files[@]}"
+            fi
+            rm -rf "$stage"
+          done
+          (
+            cd "$dist"
+            sha256sum ./*.tar.gz ./*.zip > sha256sums.txt
+          )
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          prerelease_args=()
+          if [[ "$tag" == *-* ]]; then
+            prerelease_args+=(--prerelease)
+          fi
+          assets=(dist/*.tar.gz dist/*.zip dist/sha256sums.txt)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber
+            gh release edit "$tag" --notes-file dist/notes.md "${prerelease_args[@]}"
+          else
+            gh release create "$tag" "${assets[@]}" \
+              --title "$tag" \
+              --notes-file dist/notes.md \
+              "${prerelease_args[@]}"
+          fi

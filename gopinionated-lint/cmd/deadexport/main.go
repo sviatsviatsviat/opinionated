@@ -1,0 +1,35 @@
+package main
+
+import (
+	"io"
+
+	"github.com/sviatsviatsviat/opinionated/gopinionated-lint/deadexport"
+	"github.com/sviatsviatsviat/opinionated/gopinionated-lint/internal/cli"
+)
+
+func main() {
+	cli.Main(run)
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	fs := cli.Flags("deadexport", "[dir]", stderr)
+	if code, done := cli.Parse(fs, args); done {
+		return code
+	}
+	dir, ok := cli.Dir(fs)
+	if !ok {
+		return cli.ExitFailure
+	}
+	findings, err := deadexport.Find(dir)
+	if err != nil {
+		cli.Say(stderr, "deadexport:", err)
+		return cli.ExitFailure
+	}
+	for _, f := range findings {
+		cli.Say(stdout, f)
+	}
+	if len(findings) > 0 {
+		return cli.ExitFindings
+	}
+	return 0
+}

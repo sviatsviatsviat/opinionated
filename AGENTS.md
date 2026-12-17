@@ -10,7 +10,7 @@ opinionated is a monorepo of opinionated linters, static analyzers and coding st
 ## Commands
 
 - `wat check` runs the repository checks configured in [.wat.json](.wat.json). Run it after the final change.
-- A project's checks are its own `scripts/check.sh`, with `scripts/doctor.sh` for the tools it needs and `scripts/build.sh` to try it by hand; [go](go/README.md#development). Run the check of each project you changed after the final change.
+- A project's checks are its own `scripts/check.sh`, with `scripts/doctor.sh` for the tools it needs and `scripts/build.sh` to try it by hand; [gopinionated-lint](gopinionated-lint/README.md#development). Run the check of each project you changed after the final change.
 
 ## Starting a change
 
@@ -31,5 +31,5 @@ opinionated is a monorepo of opinionated linters, static analyzers and coding st
 - **Tests:** behavior tests for the changed behavior and for credible regression risks. For a bug fix, show that the regression test fails without the fix. Fixtures are small and synthetic.
 - **Docs:** update comments, the language's README and CHANGELOG together with what they describe. Add no new Markdown files unless the user asks. Markdown is not hard-wrapped: each paragraph and list item is one line.
 - **Commits:** conventional commits, as the [conventional-commits skill](.agents/skills/conventional-commits/SKILL.md) says.
-- **Done means** the checks pass after the last edit, the request is met, and the complete diff (including new files) is inspected and limited to it.
+- **Done means** the checks pass after the last edit, the request is met, the complete diff (including new files) is inspected and limited to it.
 - **Report** the behavior changed, the verification performed with results, and what was not checked.
