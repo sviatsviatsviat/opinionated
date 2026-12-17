@@ -41,6 +41,7 @@ run_quietly go run ./cmd/deadexport .
 run_quietly go run ./cmd/cohesion -min-helpers 2 -min-lines 40 .
 run_quietly pnpm dlx jscpd@5.4.3 --config .jscpd.json .
 # commentchurn prints the comments that changed since origin/main where the code
-# did not. Not run_quietly, which would discard the warnings, which do not fail
-# the check; an unknown base does.
-go run ./cmd/commentchurn .
+# did not, with paths from the repository root, where GitHub resolves its
+# annotations. Not run_quietly, which would discard the warnings, which do not
+# fail the check; an unknown base does.
+go run ./cmd/commentchurn ..
