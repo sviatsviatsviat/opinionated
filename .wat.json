@@ -1,0 +1,28 @@
+{
+  "agentContext": {
+    "enabled": true,
+    "agentsImport": {
+      "enabled": true
+    },
+    "skills": {
+      "enabled": true
+    }
+  },
+  "docs": {
+    "enabled": true,
+    "links": {
+      "enabled": true
+    }
+  },
+  "files": {
+    "enabled": true,
+    "size": {
+      "enabled": true,
+      "maxKib": 512,
+      "exempt": []
+    }
+  },
+  "changelog": {
+    "enabled": false
+  }
+}

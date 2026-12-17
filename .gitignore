@@ -1,0 +1,4 @@
+# Personal agent settings
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
