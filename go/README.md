@@ -35,7 +35,9 @@ go run github.com/sviatsviatsviat/opinionated/go/cmd/deadexport@latest .
 
 Each command's `go doc` gives its flags and exit codes, for example `go doc github.com/sviatsviatsviat/opinionated/go/cmd/cohesion`.
 
-To run the linters inside golangci-lint, build a custom binary with `golangci-lint custom` from a `.custom-gcl.yml` that lists each plugin, with the version of a `go/vX.Y.Z` tag, without `go/`:
+golangci-lint runs module plugins only from a binary built with them, `custom-gcl`. Each release attaches one for Linux, macOS and Windows: golangci-lint at the version in [.custom-gcl.yml](.custom-gcl.yml) with all six linters, in `custom-gcl_vX.Y.Z_<os>_<arch>` archives with a `sha256sums.txt`. Like golangci-lint, it needs a Go toolchain to load the code it lints. golangci-lint is GPL-3.0, so the binary is too; its archive holds both licenses, and its source is the `go/vX.Y.Z` tag of this repository and golangci-lint at that version.
+
+To combine the linters with other plugins or another golangci-lint version, build the binary with `golangci-lint custom` from a `.custom-gcl.yml` that lists each plugin, with the version of a `go/vX.Y.Z` tag, without `go/`:
 
 ```yaml
 version: v2.15.0
@@ -47,7 +49,7 @@ plugins:
     version: v0.1.0
 ```
 
-Then enable it in `.golangci.yml` and lint with `bin/custom-gcl run ./...`:
+Either way, enable the linters in `.golangci.yml` and lint with `custom-gcl run ./...`:
 
 ```yaml
 version: "2"
