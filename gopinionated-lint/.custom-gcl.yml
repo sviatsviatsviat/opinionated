@@ -1,0 +1,22 @@
+version: v2.15.0
+name: custom-gcl
+destination: ./bin
+plugins:
+  - module: github.com/sviatsviatsviat/opinionated/gopinionated-lint
+    import: github.com/sviatsviatsviat/opinionated/gopinionated-lint/classfile
+    path: .
+  - module: github.com/sviatsviatsviat/opinionated/gopinionated-lint
+    import: github.com/sviatsviatsviat/opinionated/gopinionated-lint/noconcat
+    path: .
+  - module: github.com/sviatsviatsviat/opinionated/gopinionated-lint
+    import: github.com/sviatsviatsviat/opinionated/gopinionated-lint/commentsize
+    path: .
+  - module: github.com/sviatsviatsviat/opinionated/gopinionated-lint
+    import: github.com/sviatsviatsviat/opinionated/gopinionated-lint/privatedoc
+    path: .
+  - module: github.com/sviatsviatsviat/opinionated/gopinionated-lint
+    import: github.com/sviatsviatsviat/opinionated/gopinionated-lint/testpair
+    path: .
+  - module: github.com/sviatsviatsviat/opinionated/gopinionated-lint
+    import: github.com/sviatsviatsviat/opinionated/gopinionated-lint/solemember
+    path: .
