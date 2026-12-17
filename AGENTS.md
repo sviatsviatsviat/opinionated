@@ -30,6 +30,10 @@ opinionated is a monorepo of opinionated linters, static analyzers and coding st
 
 - **Tests:** behavior tests for the changed behavior and for credible regression risks. For a bug fix, show that the regression test fails without the fix. Fixtures are small and synthetic.
 - **Docs:** update comments, the language's README and CHANGELOG together with what they describe. Add no new Markdown files unless the user asks. Markdown is not hard-wrapped: each paragraph and list item is one line.
+- **Review (Claude Code):** once the checks are green and you have inspected the diff, run the `reviewer` subagent ([.claude/agents/reviewer.md](.claude/agents/reviewer.md)) before committing. Give it the user's request and any decision the user made along the way, but not your reasoning, so it reads the change fresh.
+  - Each finding is a claim to check, not an order. Fix it, or rebut it with the rule or user decision that allows the change.
+  - After fixing, run the checks again and send the fixes and rebuttals to the same reviewer with SendMessage, so it judges them against its own findings. Commit when it replies `no findings`.
+  - When you and the reviewer disagree, the user judges: a finding it keeps open after your rebuttal, or anything still open after three rounds. Ask with one poll question per finding, your position and the reviewer's as the options. A finding about an exemption or anything under "Stop and ask" goes to the user without a rebuttal round.
 - **Commits:** conventional commits, as the [conventional-commits skill](.agents/skills/conventional-commits/SKILL.md) says.
-- **Done means** the checks pass after the last edit, the request is met, the complete diff (including new files) is inspected and limited to it.
-- **Report** the behavior changed, the verification performed with results, and what was not checked.
+- **Done means** the checks pass after the last edit, the request is met, the complete diff (including new files) is inspected and limited to it, and in Claude Code the reviewer has no open findings or the user ruled on them.
+- **Report** the behavior changed, the verification performed with results, in Claude Code the review findings you fixed, the ones the reviewer withdrew and the user's rulings, and what was not checked.
