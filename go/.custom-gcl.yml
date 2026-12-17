@@ -1,0 +1,22 @@
+version: v2.15.0
+name: custom-gcl
+destination: ./bin
+plugins:
+  - module: github.com/sviatsviatsviat/opinionated/go
+    import: github.com/sviatsviatsviat/opinionated/go/classfile
+    path: .
+  - module: github.com/sviatsviatsviat/opinionated/go
+    import: github.com/sviatsviatsviat/opinionated/go/noconcat
+    path: .
+  - module: github.com/sviatsviatsviat/opinionated/go
+    import: github.com/sviatsviatsviat/opinionated/go/commentsize
+    path: .
+  - module: github.com/sviatsviatsviat/opinionated/go
+    import: github.com/sviatsviatsviat/opinionated/go/privatedoc
+    path: .
+  - module: github.com/sviatsviatsviat/opinionated/go
+    import: github.com/sviatsviatsviat/opinionated/go/testpair
+    path: .
+  - module: github.com/sviatsviatsviat/opinionated/go
+    import: github.com/sviatsviatsviat/opinionated/go/solemember
+    path: .

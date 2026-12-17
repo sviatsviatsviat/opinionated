@@ -1,0 +1,14 @@
+# Changelog
+
+All notable user-visible changes to opinionated for Go are documented here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to use [Semantic Versioning](https://semver.org/). Releases are tagged `go/vX.Y.Z` and their headings read `## [vX.Y.Z] - YYYY-MM-DD`.
+
+## [Unreleased]
+
+### Added
+
+- The golangci-lint module plugins `classfile`, `noconcat`, `commentsize`, `privatedoc`, `testpair` and `solemember`, each with a command of its name under `cmd/` that reports its findings without a custom golangci-lint; the commands of `classfile`, `noconcat` and `privatedoc` take `-fix`. The commands exit 1 on findings and 2 on usage or load errors.
+- The `cohesion` command reports cohesive units that do not live in a file of their own and moves them with `-fix`; `-min-helpers` and `-min-lines` set the limits from which a unit needs that file, and `-cross` adds exported funcs that one func of another package alone uses.
+- The `deadexport` command reports exported names that no non-test code uses, over a whole module.
+- The `commentchurn` command warns about comments changed since `origin/main` where the code did not, as GitHub annotations when `GITHUB_ACTIONS` is `true`; it exits 2 when it cannot compare.
