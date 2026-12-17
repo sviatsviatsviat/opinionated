@@ -10,6 +10,7 @@ opinionated is a monorepo of opinionated linters, static analyzers and coding st
 ## Commands
 
 - `wat check` runs the repository checks configured in [.wat.json](.wat.json). Run it after the final change.
+- A project's checks are its own `scripts/check.sh`, with `scripts/doctor.sh` for the tools it needs and `scripts/build.sh` to try it by hand; [go](go/README.md#development). Run the check of each project you changed after the final change.
 
 ## Starting a change
 
