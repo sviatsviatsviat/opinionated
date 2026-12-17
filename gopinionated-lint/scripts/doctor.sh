@@ -94,6 +94,7 @@ check_command node 'runs jscpd through pnpm'
 check_command pnpm 'fetches and runs jscpd'
 check_jscpd
 check_command wat 'runs the repository checks at the root'
+check_command serena 'serves code lookups to the reviewer subagent'
 check_command git 'branches and commits'
 check_command gh 'opens pull requests'
 
