@@ -1,0 +1,38 @@
+name: node-quality-checks
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+defaults:
+  run:
+    working-directory: node-quality-checks
+
+jobs:
+  node-quality-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: node-quality-checks/.node-version
+
+      - name: Install Wat
+        env:
+          WAT_INSTALL_DIR: ${{ runner.temp }}/wat-bin
+        run: |
+          bash ../.github/scripts/install-wat.sh
+          printf '%s\n' "$WAT_INSTALL_DIR" >> "$GITHUB_PATH"
+
+      - name: Check
+        run: ./scripts/check.sh

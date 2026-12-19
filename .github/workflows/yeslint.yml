@@ -37,5 +37,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install Wat
+        env:
+          WAT_INSTALL_DIR: ${{ runner.temp }}/wat-bin
+        run: |
+          bash ../.github/scripts/install-wat.sh
+          printf '%s\n' "$WAT_INSTALL_DIR" >> "$GITHUB_PATH"
+
       - name: Check
         run: ./scripts/check.sh
