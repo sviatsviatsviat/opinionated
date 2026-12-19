@@ -6,7 +6,6 @@ Each top-level folder is a self-contained project with its own README, changelog
 
 - [gopinionated-lint](gopinionated-lint/README.md): Go linters, as golangci-lint plugins and standalone commands, and module-wide analyzers.
 - [yeslint](yeslint/README.md): ESLint rules and a recommended flat config for JavaScript and TypeScript.
-- [node-quality-checks](node-quality-checks/README.md): Package policies for Node projects that use pnpm and ESLint.
 
 ## License
 
