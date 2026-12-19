@@ -1,0 +1,55 @@
+{
+  "name": "@sviatsviatsviat/eslint-plugin-yeslint",
+  "version": "0.1.0",
+  "description": "Opinionated ESLint rules and recommended flat config for JavaScript and TypeScript.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sviatsviatsviat/opinionated.git",
+    "directory": "yeslint"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": "./eslint/index.mjs",
+  "files": [
+    "eslint/",
+    "!**/*.test.mjs"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.node.json",
+    "lint": "eslint . --max-warnings 0",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "knip": "knip",
+    "jscpd": "jscpd eslint"
+  },
+  "peerDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.15.0",
+    "eslint-plugin-jsdoc": "^65.5.6",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "eslint-plugin-jsdoc": "65.8.3",
+    "globals": "17.15.0",
+    "jscpd": "5.4.3",
+    "knip": "6.48.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

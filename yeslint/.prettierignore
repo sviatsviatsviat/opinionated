@@ -1,0 +1,5 @@
+coverage/
+node_modules/
+pnpm-lock.yaml
+# Markdown uses one line per paragraph and list item.
+*.md
