@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ## [Unreleased]
 
+## [v0.1.0] - 2026-12-19
+
 ### Added
 
 - Ten `quality/` ESLint rules and a recommended flat config for JavaScript and TypeScript in `@sviatsviatsviat/eslint-plugin-yeslint`.
