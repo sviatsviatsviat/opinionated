@@ -66,6 +66,6 @@ The recommended config runs this rule on TypeScript. For JavaScript, include the
 
 From the repository root, run `bash .github/scripts/install-wat.sh` and put the pinned Wat binary on your `PATH`. From `yeslint/`, run `./scripts/doctor.sh` to see the installed tools, `pnpm install --frozen-lockfile` to install dependencies, and `./scripts/build.sh` to pack the installable tarball in `dist/`.
 
-`./scripts/check.sh` runs TypeScript, ESLint, Knip, jscpd, Prettier, and Vitest, then checks the Node pins and changelog with Wat and [node-quality-checks](../node-quality-checks/README.md). It also runs the root `wat check` for the shared repository checks.
+`./scripts/check.sh` runs TypeScript, ESLint, Knip, jscpd, Prettier, and Vitest, then runs Wat's `versions.node` and `changelog.format` checks from `yeslint/`. It also runs the root `wat check` for the shared repository checks.
 
 Releases use tags of the form `yeslint/vX.Y.Z` on `main`. The tag version must match `package.json` and a nonempty `[vX.Y.Z]` section in [CHANGELOG.md](CHANGELOG.md).
