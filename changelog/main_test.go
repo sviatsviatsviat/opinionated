@@ -31,13 +31,19 @@ const (
 	yankCmdName    = "yank"
 	clean          = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n\n## [v1.0.0] - 2026-01-02\n\n### Added\n\n- d\n"
 	help           = "Usage: changelog <command> [flags]"
+	twoReleases    = "## [Unreleased]\n\n## [v1.1.0] - 2026-01-03\n\n- b\n\n## [v1.0.0] - 2026-01-02\n\n- a\n"
 	changelogFile  = "CHANGELOG.md"
+	packageFile    = "package.json"
+	package100     = `{"version": "1.0.0"}`
+	docsLog        = "docs/log.md"
 	checkCmdName   = "check"
 	showCmdName    = "show"
 	helpCmdName    = "help"
 	installCmdName = "install"
 	kindAdded      = "--kind=added"
 )
+
+var checkNpm = []string{checkCmdName, "npm"}
 
 var runCases = []struct {
 	name     string
@@ -51,9 +57,23 @@ var runCases = []struct {
 	{name: "check passes silently", args: []string{checkCmdName}, files: map[string]string{changelogFile: clean}},
 	{name: "check with findings", args: []string{checkCmdName}, files: map[string]string{changelogFile: "## [1.0.0]\n"}, wantCode: 1,
 		wantOut: "CHANGELOG.md:1: the first section must be \"## [Unreleased]\"\nCHANGELOG.md:1: \"## [1.0.0]\" must be \"## [X.Y.Z] - YYYY-MM-DD\"\n"},
-	{name: "check a file by path", args: []string{fileFlag, "docs/log.md", "check"}, files: map[string]string{"docs/log.md": "## [Unreleased]\n### Added\n### Added\n"}, wantCode: 1,
+	{name: "check a file by path", args: []string{fileFlag, docsLog, "check"}, files: map[string]string{docsLog: "## [Unreleased]\n### Added\n### Added\n"}, wantCode: 1,
 		wantOut: "docs/log.md:3: \"### Added\" appears twice in the section\n"},
 	{name: "check a missing file", args: []string{checkCmdName}, wantCode: 1, wantErr: openError},
+	{name: "check npm passes silently", args: checkNpm, files: map[string]string{changelogFile: clean, packageFile: package100}},
+	{name: "check npm next to the changelog", args: []string{fileFlag, docsLog, checkCmdName, "npm"}, files: map[string]string{docsLog: clean, "docs/package.json": package100, packageFile: `{"version": "3.0.0"}`}},
+	{name: "check npm with another version", args: checkNpm, files: map[string]string{changelogFile: clean, packageFile: `{"version": "1.1.0"}`}, wantCode: 1,
+		wantOut: "package.json: version 1.1.0 must equal the newest release 1.0.0 of the changelog\n"},
+	{name: "check npm with an older version", args: checkNpm, files: map[string]string{changelogFile: twoReleases, packageFile: package100}, wantCode: 1,
+		wantOut: "package.json: version 1.0.0 must equal the newest release 1.1.0 of the changelog\n"},
+	{name: "check npm without a version", args: checkNpm, files: map[string]string{changelogFile: clean, packageFile: "{}"}, wantCode: 1,
+		wantOut: "package.json: has no \"version\"\n"},
+	{name: "check npm before the first release", args: checkNpm, files: map[string]string{changelogFile: "## [Unreleased]\n", packageFile: "{}"}},
+	{name: "check npm with an invalid newest heading", args: checkNpm, files: map[string]string{changelogFile: strings.Replace(twoReleases, " - 2026-01-03", "", 1), packageFile: `{"version": "1.1.0"}`}, wantCode: 1,
+		wantOut: "CHANGELOG.md:3: \"## [v1.1.0]\" must be \"## [vX.Y.Z] - YYYY-MM-DD\"\n"},
+	{name: "check npm without package.json", args: checkNpm, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: open package.json:"},
+	{name: "check npm with a broken package.json", args: checkNpm, files: map[string]string{changelogFile: clean, packageFile: "{"}, wantCode: 1, wantErr: "changelog: error: package.json: "},
+	{name: "check an unknown package", args: []string{checkCmdName, "cargo"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: [<package>] must be one of"},
 	{name: "show Unreleased by default", args: []string{showCmdName}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. a\n2. b\n\n### Fixed\n\n1. c\n"},
 	{name: "show raw", args: []string{showCmdName, "--raw"}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n"},
 	{name: "show a version", args: []string{showCmdName, "1.0.0"}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. d\n"},

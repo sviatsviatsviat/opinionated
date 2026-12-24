@@ -45,6 +45,8 @@ changelog search dead links --kind=fixed
 - a release without entries, or not older than the release above it;
 - a `###` heading that is not one of Added, Changed, Deprecated, Removed, Fixed and Security, or that repeats in a section.
 
+`check npm` is for npm packages: it also reports when the version in the `package.json` next to the changelog is not that of the newest release, as `package.json: <problem>`. Before the first release there is nothing to compare.
+
 `init` creates the changelog with a header and an empty `## [Unreleased]`; an existing file is an error.
 
 `add <kind> <entry>` appends the entry as the last one of its kind under Unreleased, with the list marker of the kind's last entry. The kind is `added`, `changed`, `deprecated`, `removed`, `fixed` or `security`. A missing kind is created in this order, and a missing Unreleased before the first section. The entry is trimmed and must be one line that does not start with a list marker or consist only of `-` or `*`; `-` reads it from stdin, which avoids shell quoting of backticks and lets an entry begin with a dash; as an argument, such an entry needs `--` before it.

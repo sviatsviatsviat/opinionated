@@ -67,6 +67,27 @@ func Check(c *Changelog) []Finding {
 	return findings
 }
 
+// CheckVersion tells why the version of a package is not the newest release, or
+// "" when it is, or when that release is missing or not valid.
+func CheckVersion(c *Changelog, version string) string {
+	for _, s := range c.Sections {
+		if s.Title == unreleased {
+			continue
+		}
+		newest, ok := parseRelease(s)
+		switch {
+		case !ok:
+			return ""
+		case version == "":
+			return `has no "version"`
+		case version != newest.version.Original():
+			return fmt.Sprintf("version %s must equal the newest release %s of the changelog", version, newest.version.Original())
+		}
+		return ""
+	}
+	return ""
+}
+
 func oldestPrefix(c *Changelog) (string, bool) {
 	for _, s := range slices.Backward(c.Sections) {
 		if m := versionStart.FindStringSubmatch(s.Title); m != nil {
