@@ -36,6 +36,7 @@ const (
 	showCmdName    = "show"
 	helpCmdName    = "help"
 	installCmdName = "install"
+	kindAdded      = "--kind=added"
 )
 
 var runCases = []struct {
@@ -56,6 +57,13 @@ var runCases = []struct {
 	{name: "show Unreleased by default", args: []string{showCmdName}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. a\n2. b\n\n### Fixed\n\n1. c\n"},
 	{name: "show raw", args: []string{showCmdName, "--raw"}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n"},
 	{name: "show a version", args: []string{showCmdName, "1.0.0"}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. d\n"},
+	{name: "show a kind", args: []string{showCmdName, kindAdded}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. a\n2. b\n"},
+	{name: "show the last kind raw", args: []string{showCmdName, "--kind=fixed", "--raw"}, files: map[string]string{changelogFile: clean}, wantOut: "### Fixed\n\n- c\n"},
+	{name: "show a kind of a version", args: []string{showCmdName, "v1.0.0", kindAdded}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. d\n"},
+	{name: "show an absent kind", args: []string{showCmdName, "--kind=removed"}, files: map[string]string{changelogFile: clean}},
+	{name: "show a repeated kind", args: []string{showCmdName, kindAdded}, files: map[string]string{changelogFile: "## [Unreleased]\n\nIntro.\n\n### added\n\n- a\n\n### Fixed\n\n- b\n\n### Added\n\n- c\n\n[x]: https://example.com\n"},
+		wantOut: "### added\n\n1. a\n\n### Added\n\n1. c\n"},
+	{name: "show an unknown kind", args: []string{showCmdName, "--kind=misc"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: --kind must be one of"},
 	{name: "show an empty section", args: []string{showCmdName}, files: map[string]string{changelogFile: "## [Unreleased]\n\n## [1.0.0] - 2026-01-02\n"}},
 	{name: "show an absent section", args: []string{showCmdName, "2.0.0"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: CHANGELOG.md has no section \"2.0.0\"\n"},
 	{name: "show a missing file", args: []string{showCmdName}, wantCode: 1, wantErr: openError},

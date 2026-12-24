@@ -19,6 +19,17 @@ type Section struct {
 	hasEntries bool
 }
 
+// Only returns the part of the section under each heading of kind, ignoring case.
+func (s Section) Only(kind string) []Section {
+	var parts []Section
+	for _, k := range s.Kinds {
+		if strings.EqualFold(k.Name, kind) {
+			parts = append(parts, Section{Kinds: []Kind{k}, start: k.start, end: k.end})
+		}
+	}
+	return parts
+}
+
 // Raw returns the body as written, trimmed, with one final newline, or "" when it is empty.
 func (s Section) Raw(source []byte) string {
 	text, _ := s.body(source)

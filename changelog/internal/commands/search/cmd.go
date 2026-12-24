@@ -14,7 +14,7 @@ type Cmd struct {
 	Deps `kong:"-"`
 
 	Query []string `arg:"" help:"words to look for"`
-	Kind  string   `enum:",added,changed,deprecated,removed,fixed,security" default:"" help:"only entries of this kind"`
+	Kind  string   `enum:",added,changed,deprecated,removed,fixed,security" default:"" help:"only this kind: added, changed, deprecated, removed, fixed or security"`
 	Limit int      `default:"10" help:"most entries to print, at least 1"`
 }
 

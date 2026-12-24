@@ -3,6 +3,7 @@ package show
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/core"
 )
@@ -12,6 +13,7 @@ type Cmd struct {
 	Deps `kong:"-"`
 
 	Version string `arg:"" optional:"" default:"Unreleased" help:"section to print"`
+	Kind    string `enum:",added,changed,deprecated,removed,fixed,security" default:"" help:"only this kind: added, changed, deprecated, removed, fixed or security"`
 	Raw     bool   `help:"keep the list markers as written"`
 }
 
@@ -25,11 +27,19 @@ func (c Cmd) Run() error {
 	if !ok {
 		return fmt.Errorf("%s has no section %q", c.Changelog.Path(), c.Version)
 	}
-	body := section.Numbered(source)
-	if c.Raw {
-		body = section.Raw(source)
+	parts := []core.Section{section}
+	if c.Kind != "" {
+		parts = section.Only(c.Kind)
 	}
-	_, err = fmt.Fprint(c.Stdout, body)
+	var bodies []string
+	for _, part := range parts {
+		if c.Raw {
+			bodies = append(bodies, part.Raw(source))
+		} else {
+			bodies = append(bodies, part.Numbered(source))
+		}
+	}
+	_, err = fmt.Fprint(c.Stdout, strings.Join(bodies, "\n"))
 	return err
 }
 
@@ -37,5 +47,5 @@ func (c Cmd) Run() error {
 func (Cmd) Help() string {
 	return `Print the body of a section without its heading and trailing link definitions.
 
-Each entry's list marker is replaced with its number, 1., 2., restarting in every kind, so that an entry can be named by number. --raw prints the body as written, for release notes. An empty section prints nothing; an absent one is an error.`
+Each entry's list marker is replaced with its number, 1., 2., restarting in every kind, so that an entry can be named by number. --raw prints the body as written, for release notes. --kind prints only the ### heading of that kind and what is under it. An empty section or an absent kind prints nothing; an absent section is an error.`
 }
