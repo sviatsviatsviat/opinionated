@@ -8,6 +8,8 @@ Each top-level folder is a self-contained project with its own README, changelog
 - [gopinionated-lint](gopinionated-lint/README.md): Go linters, as golangci-lint plugins and standalone commands, and module-wide analyzers.
 - [yeslint](yeslint/README.md): ESLint rules and a recommended flat config for JavaScript and TypeScript.
 
+The repository is also `opinionated`, a [marketplace](.claude-plugin/marketplace.json) of Claude Code plugins for these tools.
+
 ## License
 
 [Apache 2.0](LICENSE)

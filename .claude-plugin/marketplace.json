@@ -1,0 +1,15 @@
+{
+  "name": "opinionated",
+  "description": "Claude Code plugins for the tools of the opinionated repository.",
+  "owner": {
+    "name": "sviatsviatsviat",
+    "url": "https://github.com/sviatsviatsviat"
+  },
+  "plugins": [
+    {
+      "name": "changelog",
+      "description": "Keep a changelog with the changelog command.",
+      "source": "./changelog/plugin"
+    }
+  ]
+}

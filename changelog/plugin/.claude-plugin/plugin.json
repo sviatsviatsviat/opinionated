@@ -1,0 +1,12 @@
+{
+  "name": "changelog",
+  "version": "0.1.0",
+  "description": "Keep a changelog with the changelog command.",
+  "author": {
+    "name": "sviatsviatsviat",
+    "url": "https://github.com/sviatsviatsviat"
+  },
+  "homepage": "https://github.com/sviatsviatsviat/opinionated/tree/main/changelog",
+  "repository": "https://github.com/sviatsviatsviat/opinionated",
+  "license": "Apache-2.0"
+}
