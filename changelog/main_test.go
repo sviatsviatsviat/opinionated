@@ -311,7 +311,9 @@ var doctorCases = []struct {
 	{name: "the plugin of a deleted project", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "$OWN", "enabled": true, "projectPath": "$HERE/gone"}]`, wantCode: 1, wantLines: []string{
 		okChangelog, okPath, noPlugin}},
 	{name: "an older plugin for all projects before the current one", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "0.0.1", "scope": "user", "enabled": true}, {"id": "changelog@opinionated", "version": "$OWN", "scope": "project", "enabled": true, "projectPath": "$HERE"}]`, wantCode: 1, wantLines: []string{
-		okChangelog, okPath, "FAIL  the Claude Code plugin is 0.0.1 but changelog is $OWN; update changelog, then the plugin with: claude plugin update changelog@opinionated --scope=user"}},
+		okChangelog, okPath, "FAIL  the Claude Code plugin is 0.0.1 but changelog is $OWN; update changelog if it is older, then use: changelog install claude, then: claude plugin update changelog@opinionated --scope=user\n"}},
+	{name: "an older plugin", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "0.0.1", "scope": "project", "enabled": true, "projectPath": "$HERE"}]`, wantCode: 1, wantLines: []string{
+		okChangelog, okPath, "FAIL  the Claude Code plugin is 0.0.1 but changelog is $OWN; update changelog if it is older, then use: changelog install claude\n"}},
 	{name: "a failing claude", files: cleanFiles, claudeErr: errFake, wantCode: 1, wantLines: []string{
 		okChangelog, okPath, "FAIL  the Claude Code plugin cannot be checked (fake error); "}},
 	{name: "a list that is not JSON", files: cleanFiles, plugins: "none", wantCode: 1, wantLines: []string{
@@ -374,7 +376,8 @@ func TestRun_doctor(t *testing.T) {
 				t.Fatalf("exit = %d, stdout = %q, stderr = %q, want exit %d and %d lines", code, &stdout, &stderr, tt.wantCode, len(tt.wantLines))
 			}
 			for i, want := range tt.wantLines {
-				if want = expand(want); !strings.HasPrefix(lines[i], want) {
+				// A want that ends in a line break is the whole line.
+				if want = expand(want); !strings.HasPrefix(fmt.Sprintln(lines[i]), want) {
 					t.Errorf("line %d = %q, want it to start with %q", i, lines[i], want)
 				}
 			}
@@ -384,7 +387,7 @@ func TestRun_doctor(t *testing.T) {
 
 func TestRun_installClaude(t *testing.T) {
 	all := []string{
-		"claude plugin marketplace add sviatsviatsviat/opinionated --scope=project",
+		fmt.Sprintf("claude plugin marketplace add sviatsviatsviat/opinionated@changelog/v%s --scope=project", ownVersion(t)),
 		"claude plugin install changelog@opinionated --scope=project",
 		"claude plugin update changelog@opinionated --scope=project",
 	}

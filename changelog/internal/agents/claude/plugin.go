@@ -35,10 +35,17 @@ type Plugin struct {
 	Manifest []byte
 }
 
-// Install installs the newest plugin, or updates it when it is installed.
+// Install installs the plugin of the release of this binary, or moves an
+// installed one to it.
 func (p Plugin) Install() error {
+	version, err := p.Version()
+	if err != nil {
+		return err
+	}
+	marketplace := fmt.Sprintf("sviatsviatsviat/opinionated@changelog/v%s", version)
 	for _, command := range []*exec.Cmd{
-		exec.Command(claude, "plugin", "marketplace", "add", "sviatsviatsviat/opinionated", projectScope),
+		//nolint:gosec // G204: the version is built into this binary
+		exec.Command(claude, "plugin", "marketplace", "add", marketplace, projectScope),
 		exec.Command(claude, "plugin", "install", pluginID, projectScope),
 		// The command above leaves an installed plugin at its version.
 		exec.Command(claude, "plugin", "update", pluginID, projectScope),
@@ -85,7 +92,11 @@ func (p Plugin) Check() (string, error) {
 		case !plugin.Enabled:
 			return "", errors.New("the Claude Code plugin is disabled; enable it with: claude plugin enable " + pluginID)
 		case plugin.Version != own:
-			return "", fmt.Errorf("the Claude Code plugin is %s but changelog is %s; update changelog, then the plugin with: claude plugin update %s --scope=%s", plugin.Version, own, pluginID, plugin.Scope)
+			otherScope := ""
+			if plugin.Scope != "project" {
+				otherScope = fmt.Sprintf(", then: claude plugin update %s --scope=%s", pluginID, plugin.Scope)
+			}
+			return "", fmt.Errorf("the Claude Code plugin is %s but changelog is %s; update changelog if it is older, then use: changelog install claude%s", plugin.Version, own, otherScope)
 		}
 		return plugin.Version, nil
 	}
