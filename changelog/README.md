@@ -64,16 +64,24 @@ changelog release v0.2.0
 
 `yank <version>` marks a release as withdrawn: it adds ` [YANKED]` after the date in its heading and changes nothing else. The version ignores case and a leading `v`. A missing or already yanked release and a heading that is not a valid release heading are errors. Unpublishing the release is not done for you.
 
-`install claude` writes the Claude Code skill to `.claude/skills/changelog/SKILL.md` in the current directory, replacing an existing file. The skill holds the instructions the agent follows: what gets an entry, how to write it, and which commands to run. While it uses the skill, until your next message, Claude Code runs `changelog` commands without asking for permission, so it may ask for permission to use the skill instead. Install it again after an update of `changelog`; `doctor` tells when the two differ.
+`install claude` installs the Claude Code plugin `changelog` for the project in the current directory, or updates it to the newest version; [Use with Claude Code](#use-with-claude-code) says what it does.
 
-`doctor` prints one line per check, `ok` or `FAIL` with the fix, and exits 1 when any check fails: the changelog (`--file`) passes `check`, `changelog` is on the `PATH`, and the Claude Code skill is installed and equals what this binary would write.
+`doctor` prints one line per check, `ok` or `FAIL` with the fix, and exits 1 when any check fails: the changelog (`--file`) passes `check`, `changelog` is on the `PATH`, and the Claude Code plugin is installed for the current directory, enabled and of the same version as `changelog`.
 
 ## Use with Claude Code
+
+In the directory where you start Claude Code, with `claude` on the `PATH`:
 
 ```sh
 changelog install claude
 changelog doctor
 ```
+
+This adds the marketplace `opinionated`, which is this repository, and its plugin `changelog` to `.claude/settings.json`. Commit that file. Everyone else who works on the project runs `changelog install claude` once too, as the settings alone do not install the plugin. Restart Claude Code to load it.
+
+The plugin's skill holds the instructions the agent follows: what gets an entry, how to write it, and which commands to run. While it uses the skill, until your next message, Claude Code runs `changelog` commands without asking for permission, so it may ask for permission to use the skill instead.
+
+Claude Code does not update the plugin by itself. Run `changelog install claude` again after an update of `changelog`; `doctor` tells when their versions differ.
 
 ## Development
 
@@ -83,7 +91,7 @@ Run these from the repository root:
 - `./changelog/scripts/doctor.sh` tells whether the tools the check and the contribution workflow need are installed; it installs none.
 - `./changelog/scripts/build.sh` builds `changelog/changelog`, the binary, to try it by hand.
 
-`plugin/` is the Claude Code plugin `changelog` of the marketplace `opinionated`, with the same skill as `install claude` writes. Its version in `plugin/.claude-plugin/plugin.json` is that of the tool: raise it in the pull request of a release, as Claude Code updates the plugin only when it changes. A release whose tag is not `changelog/v` and this version is refused.
+`plugin/` is the Claude Code plugin `changelog` of the marketplace `opinionated`. Its version in `plugin/.claude-plugin/plugin.json` is that of the tool: raise it in the pull request of a release, as Claude Code updates the plugin only when it changes. A release whose tag is not `changelog/v` and this version is refused.
 
 ## Changelog
 
