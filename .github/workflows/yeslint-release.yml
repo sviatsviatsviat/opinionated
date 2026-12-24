@@ -43,6 +43,13 @@ jobs:
           registry-url: https://npm.pkg.github.com
           scope: "@sviatsviatsviat"
 
+      - name: Install changelog
+        env:
+          CHANGELOG_INSTALL_DIR: ${{ runner.temp }}/changelog-bin
+        run: |
+          bash ../.github/scripts/install-changelog.sh
+          printf '%s\n' "$CHANGELOG_INSTALL_DIR" >> "$GITHUB_PATH"
+
       - name: Check version and extract release notes
         run: |
           set -euo pipefail
@@ -52,7 +59,7 @@ jobs:
             exit 1
           fi
           mkdir -p dist
-          bash ../.github/scripts/changelog-section.sh "${GITHUB_REF_NAME#yeslint/}" CHANGELOG.md > dist/notes.md
+          changelog show "${GITHUB_REF_NAME#yeslint/}" --raw > dist/notes.md
           if ! grep -q '[^[:space:]]' dist/notes.md; then
             echo "empty changelog section for ${GITHUB_REF_NAME}" >&2
             exit 1

@@ -29,7 +29,7 @@ opinionated is a monorepo of opinionated linters, static analyzers and coding st
 ## Finishing
 
 - **Tests:** behavior tests for the changed behavior and for credible regression risks. For a bug fix, show that the regression test fails without the fix. Fixtures are small and synthetic.
-- **Docs:** update comments, the language's README and CHANGELOG together with what they describe. Add no new Markdown files unless the user asks. Markdown is not hard-wrapped: each paragraph and list item is one line.
+- **Docs:** update comments, the language's README and CHANGELOG together with what they describe. Add no new Markdown files unless the user asks. Edit a CHANGELOG with the `changelog` command, as its [skill](changelog/plugin/skills/changelog/SKILL.md) says; from the root, `changelog --file <project>/CHANGELOG.md`. Markdown is not hard-wrapped: each paragraph and list item is one line.
 - **Review (Claude Code):** once the checks are green and you have inspected the diff, run the `reviewer` subagent ([.claude/agents/reviewer.md](.claude/agents/reviewer.md)) before committing. Give it the user's request and any decision the user made along the way, but not your reasoning, so it reads the change fresh.
   - Each finding is a claim to check, not an order. Fix it, or rebut it with the rule or user decision that allows the change.
   - After fixing, run the checks again and send the fixes and rebuttals to the same reviewer with SendMessage, so it judges them against its own findings. Commit when it replies `no findings`.

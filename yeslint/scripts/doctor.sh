@@ -5,3 +5,4 @@ CDPATH='' cd -- "$(dirname -- "$0")/.."
 node --version
 pnpm --version
 wat version
+changelog version
