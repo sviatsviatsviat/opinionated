@@ -6,6 +6,16 @@ Agents get a changelog wrong in small ways: an entry under a released version, a
 
 ## Install
 
+On Linux or macOS, without Go. The script downloads the newest release for your machine, checks it against the release's `sha256sums.txt` and puts `changelog` in `~/.local/bin`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sviatsviatsviat/opinionated/main/changelog/install.sh | sh
+```
+
+Set `CHANGELOG_VERSION` (such as `v0.1.0`) to pick a release and `CHANGELOG_INSTALL_DIR` to pick the directory. On Windows, or to install by hand, download the archive and `sha256sums.txt` from the `changelog/vX.Y.Z` release on the [releases page](https://github.com/sviatsviatsviat/opinionated/releases), verify the checksum and put `changelog` or `changelog.exe` on your `PATH`.
+
+With Go, install from source instead:
+
 ```sh
 go install github.com/sviatsviatsviat/opinionated/changelog@latest
 ```
@@ -61,7 +71,6 @@ changelog release v0.2.0
 ## Use with Claude Code
 
 ```sh
-go install github.com/sviatsviatsviat/opinionated/changelog@latest
 changelog install claude
 changelog doctor
 ```
@@ -70,7 +79,7 @@ changelog doctor
 
 Run these from the repository root:
 
-- `./changelog/scripts/check.sh` is the full check: tests, vet, lint with the `gopinionated-lint` plugins, `deadcode`, `deadexport`, `cohesion` and `jscpd`. It prints nothing on success, except the `commentchurn` warnings, which do not fail it. It needs `origin/main`.
+- `./changelog/scripts/check.sh` is the full check: tests, those of `install.sh` included, vet, lint with the `gopinionated-lint` plugins, `deadcode`, `deadexport`, `cohesion` and `jscpd`. It prints nothing on success, except the `commentchurn` warnings, which do not fail it. It needs `origin/main`.
 - `./changelog/scripts/doctor.sh` tells whether the tools the check and the contribution workflow need are installed; it installs none.
 - `./changelog/scripts/build.sh` builds `changelog/changelog`, the binary, to try it by hand.
 
@@ -80,7 +89,7 @@ Run these from the repository root:
 
 ## License
 
-[Apache 2.0](../LICENSE). The binary includes these libraries, all under the MIT License:
+[Apache 2.0](../LICENSE). The binary includes these libraries, all under the MIT License; the release archives carry the license texts in `THIRD_PARTY_NOTICES`:
 
 - [Kong](https://github.com/alecthomas/kong) parses the command line.
 - [goldmark](https://github.com/yuin/goldmark) parses Markdown.

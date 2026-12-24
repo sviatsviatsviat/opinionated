@@ -1,0 +1,131 @@
+name: changelog release
+
+permissions:
+  contents: write
+
+on:
+  push:
+    tags:
+      - "changelog/v*"
+
+defaults:
+  run:
+    working-directory: changelog
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Require tag on main
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$tag" origin/main; then
+            echo "refusing to release ${tag}: commit is not on origin/main" >&2
+            git rev-parse --short "$tag" origin/main >&2
+            exit 1
+          fi
+
+      # The tag is changelog/vX.Y.Z; changelog/CHANGELOG.md heads the section [vX.Y.Z].
+      - name: Extract release notes
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          mkdir -p dist
+          bash ../.github/scripts/changelog-section.sh "${tag#changelog/}" CHANGELOG.md > dist/notes.md
+          if ! grep -q '[^[:space:]]' dist/notes.md; then
+            echo "empty changelog section for ${tag}" >&2
+            exit 1
+          fi
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: changelog/go.mod
+          cache-dependency-path: changelog/go.sum
+
+      # The licenses of what the binary contains travel with it.
+      - name: Collect third-party licenses
+        run: |
+          set -euo pipefail
+          go mod download
+          {
+            echo "The changelog binary contains Go and the modules below, under their own licenses."
+            printf '\n==== Go\n\n'
+            cat "$(go env GOROOT)/LICENSE"
+          } > dist/THIRD_PARTY_NOTICES
+          modules=$(go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' . | sort -u)
+          while read -r path version dir; do
+            license=$(find "$dir" -maxdepth 1 -type f \( -name 'LICENSE*' -o -name 'COPYING*' \))
+            if [[ -z "$license" ]]; then
+              echo "no license file in ${path}" >&2
+              exit 1
+            fi
+            printf '\n==== %s %s\n\n' "$path" "$version" >> dist/THIRD_PARTY_NOTICES
+            cat "$license" >> dist/THIRD_PARTY_NOTICES
+          done <<< "$modules"
+
+      # install.sh depends on the archive names, the changelog entry at the
+      # archive root and the sha256sums.txt format built here; change them together.
+      - name: Build release binaries
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#changelog/}"
+          dist="${PWD}/dist"
+          targets=(
+            linux/amd64
+            linux/arm64
+            darwin/amd64
+            darwin/arm64
+            windows/amd64
+          )
+          for target in "${targets[@]}"; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            bin=changelog
+            if [[ "$os" == windows ]]; then
+              bin=changelog.exe
+            fi
+            stage="$(mktemp -d)"
+            GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "${stage}/${bin}" .
+            cp ../LICENSE dist/THIRD_PARTY_NOTICES "$stage"
+            files=("$bin" LICENSE THIRD_PARTY_NOTICES)
+            if [[ "$os" == windows ]]; then
+              (cd "$stage" && zip -q "${dist}/changelog_${version}_${os}_${arch}.zip" "${files[@]}")
+            else
+              tar -C "$stage" -czf "${dist}/changelog_${version}_${os}_${arch}.tar.gz" "${files[@]}"
+            fi
+            rm -rf "$stage"
+          done
+          (
+            cd "$dist"
+            sha256sum ./*.tar.gz ./*.zip > sha256sums.txt
+          )
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#changelog/}"
+          prerelease_args=()
+          if [[ "$version" == *-* ]]; then
+            prerelease_args+=(--prerelease)
+          fi
+          assets=(dist/*.tar.gz dist/*.zip dist/sha256sums.txt)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber
+            gh release edit "$tag" --notes-file dist/notes.md "${prerelease_args[@]}"
+          else
+            gh release create "$tag" "${assets[@]}" \
+              --title "$tag" \
+              --notes-file dist/notes.md \
+              "${prerelease_args[@]}"
+          fi
