@@ -68,6 +68,8 @@ changelog release v0.2.0
 
 `doctor` prints one line per check, `ok` or `FAIL` with the fix, and exits 1 when any check fails: the changelog (`--file`) passes `check`, `changelog` is on the `PATH`, and the Claude Code plugin is installed for the current directory, enabled and of the same version as `changelog`.
 
+`version` prints the version of `changelog` as `vX.Y.Z`; a binary built between releases prints the last one. `help [<command>]` prints what `<command> --help` does, or an overview of all commands.
+
 ## Use with Claude Code
 
 In the directory where you start Claude Code, with `claude` on the `PATH`:

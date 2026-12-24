@@ -50,11 +50,19 @@ func (p Plugin) Install() error {
 	return nil
 }
 
+// Version returns the version in the manifest, which the plugin and this binary
+// share.
+func (p Plugin) Version() (string, error) {
+	var manifest struct{ Version string }
+	err := json.Unmarshal(p.Manifest, &manifest)
+	return manifest.Version, err
+}
+
 // Check returns the version of the plugin Claude Code loads here. An error tells
 // how to fix the setup.
 func (p Plugin) Check() (string, error) {
-	var own struct{ Version string }
-	if err := json.Unmarshal(p.Manifest, &own); err != nil {
+	own, err := p.Version()
+	if err != nil {
 		return "", err
 	}
 	list, err := p.Run(exec.Command(claude, "plugin", "list", "--json"))
@@ -76,8 +84,8 @@ func (p Plugin) Check() (string, error) {
 		switch {
 		case !plugin.Enabled:
 			return "", errors.New("the Claude Code plugin is disabled; enable it with: claude plugin enable " + pluginID)
-		case plugin.Version != own.Version:
-			return "", fmt.Errorf("the Claude Code plugin is %s but changelog is %s; update changelog, then the plugin with: claude plugin update %s --scope=%s", plugin.Version, own.Version, pluginID, plugin.Scope)
+		case plugin.Version != own:
+			return "", fmt.Errorf("the Claude Code plugin is %s but changelog is %s; update changelog, then the plugin with: claude plugin update %s --scope=%s", plugin.Version, own, pluginID, plugin.Scope)
 		}
 		return plugin.Version, nil
 	}

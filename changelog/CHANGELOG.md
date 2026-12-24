@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- The `version` command prints the version of `changelog`, and `help` explains a command, or without one gives an overview, as `--help` does. The overview now shows the typical use.
+
 ## [v0.1.0] - 2026-12-24
 
 ### Added

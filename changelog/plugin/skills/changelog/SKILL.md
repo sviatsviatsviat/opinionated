@@ -47,4 +47,4 @@ Only when the user asks. `changelog release v1.3.0` turns Unreleased into that r
 
 When the user asks to withdraw a release, `changelog yank v1.2.0` marks it `[YANKED]`; its entries stay.
 
-`changelog doctor` checks the setup.
+`changelog help add` explains a command, `changelog version` prints the version and `changelog doctor` checks the setup.

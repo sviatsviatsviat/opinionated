@@ -16,16 +16,25 @@ import (
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/check"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/doctor"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/edit"
+	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/helpcmd"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/initcmd"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/install"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/release"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/remove"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/search"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/show"
+	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/version"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/yank"
 )
 
 const description = `changelog — read, search, check and edit a Keep a Changelog file by meaning, and teach coding agents to use it (install, doctor).
+
+Typical use:
+
+	changelog init                        create the changelog, once
+	changelog add fixed "No more crash."  record a change users notice
+	changelog show                        see what the next release has
+	changelog release v1.2.0              turn it into a release
 
 Exit codes:
 
@@ -50,6 +59,8 @@ type app struct {
 	Yank    yank.Cmd           `cmd:"" help:"mark a release as withdrawn"`
 	Install install.Cmd        `cmd:"" help:"install the plugin that teaches a coding agent to use changelog"`
 	Doctor  doctor.Cmd         `cmd:"" help:"check the changelog, the binary on PATH and the plugin"`
+	Version version.Cmd        `cmd:"" help:"print the version of changelog"`
+	Help    helpcmd.Cmd        `cmd:"" help:"explain a command"`
 }
 
 type environment struct {
@@ -92,6 +103,7 @@ func run(args []string, env environment) int {
 	plugin := claude.Plugin{Run: env.claude, Manifest: pluginManifest}
 	a.Install.Claude.Deps = install.Deps{Install: plugin.Install}
 	a.Doctor.Deps = doctor.Deps{Changelog: &a.File, Stdout: env.stdout, LookPath: env.lookPath, CheckPlugin: plugin.Check, Fail: func() { failed = true }}
+	a.Version.Deps = version.Deps{Stdout: env.stdout, Version: plugin.Version}
 	parser := kong.Must(a,
 		kong.Name("changelog"),
 		kong.Description(description),
@@ -99,6 +111,12 @@ func run(args []string, env environment) int {
 		// Kong keeps parsing after --help, so remember it instead of exiting.
 		kong.Exit(func(int) { helped = true }),
 	)
+	a.Help.Deps = helpcmd.Deps{PrintHelp: func(command []string) error {
+		if _, err := parser.Parse(append(command, "--help")); !helped {
+			return err
+		}
+		return nil
+	}}
 	parsed, err := parser.Parse(args)
 	if helped {
 		return 0
