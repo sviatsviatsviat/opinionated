@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -33,6 +34,8 @@ const (
 	changelogFile  = "CHANGELOG.md"
 	checkCmdName   = "check"
 	showCmdName    = "show"
+	helpCmdName    = "help"
+	installCmdName = "install"
 )
 
 var runCases = []struct {
@@ -60,6 +63,7 @@ var runCases = []struct {
 	{name: "unknown command", args: []string{"nosuch"}, wantCode: 1, wantErr: "changelog: error: unexpected argument nosuch"},
 	{name: "unknown flag", args: []string{checkCmdName, "--nosuch"}, wantCode: 1, wantErr: "changelog: error: unknown flag --nosuch"},
 	{name: "help", args: []string{helpFlag}, wantHelp: help},
+	{name: "help for an unknown command", args: []string{helpCmdName, "nosuch"}, wantCode: 1, wantErr: "changelog: error: unexpected argument nosuch"},
 	{name: "command help", args: []string{showCmdName, helpFlag}, wantHelp: "Usage: changelog show [<version>] [flags]"},
 }
 
@@ -286,11 +290,38 @@ var doctorCases = []struct {
 		okChangelog, okPath, "FAIL  the Claude Code plugin cannot be checked (claude plugin list --json: "}},
 }
 
-func TestRun_doctor(t *testing.T) {
+func ownVersion(t *testing.T) string {
+	t.Helper()
 	var manifest struct{ Version string }
 	if err := json.Unmarshal(pluginManifest, &manifest); err != nil {
 		t.Fatal(err)
 	}
+	return manifest.Version
+}
+
+func TestRun_version(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"version"}, testEnv(strings.NewReader(""), &stdout, &stderr, nil))
+	if want := fmt.Sprintf("v%s\n", ownVersion(t)); code != 0 || stdout.String() != want || stderr.Len() != 0 {
+		t.Fatalf("exit = %d, stdout = %q, stderr = %q, want stdout %q", code, &stdout, &stderr, want)
+	}
+}
+
+func TestRun_help(t *testing.T) {
+	for _, command := range [][]string{nil, {showCmdName}, {addCmdName}, {installCmdName}, {installCmdName, "claude"}} {
+		t.Run(strings.Join(command, " "), func(t *testing.T) {
+			var want, stdout, stderr bytes.Buffer
+			run(append(slices.Clone(command), helpFlag), testEnv(strings.NewReader(""), &want, &stderr, nil))
+			code := run(append([]string{helpCmdName}, command...), testEnv(strings.NewReader(""), &stdout, &stderr, nil))
+			if code != 0 || want.Len() == 0 || stdout.String() != want.String() || stderr.Len() != 0 {
+				t.Fatalf("exit = %d, stdout = %q, stderr = %q, want stdout %q", code, &stdout, &stderr, &want)
+			}
+		})
+	}
+}
+
+func TestRun_doctor(t *testing.T) {
+	own := ownVersion(t)
 	for _, tt := range doctorCases {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -302,7 +333,7 @@ func TestRun_doctor(t *testing.T) {
 				env.lookPath = func(string) (string, error) { return "", errors.New("not found") }
 			}
 			// With / the path needs no escaping in JSON.
-			expand := strings.NewReplacer("$HERE", filepath.ToSlash(dir), "$OWN", manifest.Version).Replace
+			expand := strings.NewReplacer("$HERE", filepath.ToSlash(dir), "$OWN", own).Replace
 			env.claude = func(command *exec.Cmd) ([]byte, error) {
 				if got := strings.Join(command.Args, " "); got != "claude plugin list --json" {
 					t.Errorf("ran %s", got)
@@ -346,7 +377,7 @@ func TestRun_installClaude(t *testing.T) {
 			if failing == len(all) {
 				wantCode, wantStderr = 0, ""
 			}
-			code := run([]string{"install", "claude"}, env)
+			code := run([]string{installCmdName, "claude"}, env)
 			if code != wantCode || stdout.Len() != 0 || stderr.String() != wantStderr {
 				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d and stderr %q", code, &stdout, &stderr, wantCode, wantStderr)
 			}
@@ -360,7 +391,7 @@ func TestRun_installClaude(t *testing.T) {
 func TestSkill_namesEveryCommandButInstall(t *testing.T) {
 	skill := readText("plugin/skills/changelog/SKILL.md")
 	for _, command := range kong.Must(&app{}).Model.Children {
-		if command.Name != "install" && !strings.Contains(skill, "changelog "+command.Name) {
+		if command.Name != installCmdName && !strings.Contains(skill, "changelog "+command.Name) {
 			t.Errorf("the skill does not mention `changelog %s`", command.Name)
 		}
 	}
