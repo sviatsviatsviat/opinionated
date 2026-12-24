@@ -1,0 +1,61 @@
+package keepachangelog
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+)
+
+// Section is an h2 heading and what follows it up to the next h1 or h2 or the end, less the link definitions that end it.
+type Section struct {
+	Label string
+	Title string
+	Line  int
+	Kinds []Kind
+	start int
+	end   int
+
+	hasEntries bool
+}
+
+// Raw returns the body as written, trimmed, with one final newline, or "" when it is empty.
+func (s Section) Raw(source []byte) string {
+	text, _ := s.body(source)
+	if len(text) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s\n", text)
+}
+
+// Numbered returns the Raw body with each entry's list marker replaced by its number, "1.", "2.".
+func (s Section) Numbered(source []byte) string {
+	text, offset := s.body(source)
+	if len(text) == 0 {
+		return ""
+	}
+	var out strings.Builder
+	last := 0
+	for _, kind := range s.Kinds {
+		for _, e := range kind.Entries {
+			out.Write(text[last : e.Offset-offset])
+			fmt.Fprintf(&out, "%d.", e.Number)
+			last = e.Offset - offset + 1
+		}
+	}
+	out.Write(text[last:])
+	out.WriteString("\n")
+	return out.String()
+}
+
+func (s Section) body(source []byte) ([]byte, int) {
+	raw := source[s.start:s.end]
+	skip := 0
+	for {
+		eol := bytes.IndexByte(raw[skip:], '\n')
+		if eol < 0 || len(bytes.TrimSpace(raw[skip:skip+eol])) > 0 {
+			break
+		}
+		skip += eol + 1
+	}
+	return bytes.TrimRight(raw[skip:], " \t\r\n"), s.start + skip
+}
