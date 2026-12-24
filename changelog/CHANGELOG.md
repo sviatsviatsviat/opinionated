@@ -6,16 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [v0.1.0] - 2026-12-24
+
 ### Added
 
 - The `show` command prints the body of a section, Unreleased by default, with its entries numbered 1., 2., ... in every kind so that one can be named by number, or as written with `--raw` for release notes.
 - The `check` command reports where a changelog does not follow Keep a Changelog: the sections, their headings, versions, dates, order and entries, and the kinds of change. A withdrawn release may be marked `[YANKED]` after its date. It exits 1 on findings.
 - The `init` command creates a changelog with a header and an empty Unreleased section, and refuses to touch an existing file.
 - The `add` command appends an entry as the last one of its kind under Unreleased, with the list marker of that kind, creating the kind in the canonical order and the Unreleased section when they are missing. `-` reads the entry from stdin, which avoids shell quoting of backticks.
-- The `edit` and `remove` commands change or delete an Unreleased entry by the number `show` prints; removing the last entry of a kind removes its heading too.
+- The `edit` and `remove` commands change or delete an Unreleased entry by the number `show` prints; removing the last entry of a kind removes its heading too, unless other content is under it.
 - The `release` command turns Unreleased into a release dated today, keeping an empty Unreleased above it. It refuses a version that is not SemVer, not newer than the newest release or written with the wrong `v` prefix, and a changelog whose section below Unreleased has no valid release heading. The link definitions at the end of the file are not updated.
 - The `yank` command marks a release as withdrawn by adding `[YANKED]` after the date in its heading. It refuses a missing or already yanked release and a heading that is not a valid release heading.
-- The `search` command finds the entries of all sections that match some words, best first, as `<section> <kind> <number>: <text>`. It ignores case, stop words and word endings, matches a word that no entry has by its nearest spelling, within one or two typos, and ranks rarer words higher; `--kind` and `--limit` narrow the result.
+- The `search` command finds the entries of all sections that match some words, best first, as `<section> <kind> <number>: <text>`. It ignores case, stop words and word endings, matches a word of 4 or more letters that no entry has by its nearest spelling, within one or two typos, and ranks rarer words higher; `--kind` and `--limit` narrow the result.
 - `install` and `doctor` teach a coding agent to keep the changelog with this tool: `install claude` installs or updates the Claude Code plugin `changelog` of the marketplace `opinionated`, this repository, for the project in the current directory. The plugin's skill holds the instructions and lets the agent run `changelog` without asking for permission while it uses the skill. `doctor` checks the changelog, the `PATH` and the plugin with its version.
 - `install.sh` installs a release binary on Linux and macOS without Go. It picks the newest release, or the version in `CHANGELOG_VERSION`, verifies the archive against the release's `sha256sums.txt` and installs `changelog` into `CHANGELOG_INSTALL_DIR` (default `~/.local/bin`).
 - Releases attach binaries for Linux, macOS and Windows, with the licenses of what they contain and a `sha256sums.txt`.
