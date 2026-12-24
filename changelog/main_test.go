@@ -2,18 +2,20 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/iotest"
 	"time"
 
 	"github.com/alecthomas/kong"
-
-	"github.com/sviatsviatsviat/opinionated/changelog/internal/agents/claude"
 )
 
 const (
@@ -227,7 +229,14 @@ const (
 	okChangelog = "ok    CHANGELOG.md passes check"
 	okPath      = "ok    changelog is on PATH"
 	otherLog    = "log.md"
-	okSkill     = "ok    the skill is installed at .claude/skills/changelog/SKILL.md"
+	okPlugin    = "ok    the Claude Code plugin is installed ("
+	noPlugin    = "FAIL  the Claude Code plugin is not installed for this directory; install it with: changelog install claude"
+	installed   = `[{"id": "changelog@opinionated", "version": "$OWN", "enabled": true, "projectPath": "$HERE"}]`
+)
+
+var (
+	errFake    = errors.New("fake error")
+	cleanFiles = map[string]string{changelogFile: clean}
 )
 
 func readText(path string) string {
@@ -238,37 +247,50 @@ func readText(path string) string {
 	return string(text)
 }
 
-var skill = readText("internal/agents/claude/skill.md")
-
 var doctorCases = []struct {
 	name      string
 	files     map[string]string
 	args      []string
 	missing   bool
+	plugins   string
+	claudeErr error
 	wantCode  int
 	wantLines []string
 }{
-	{name: "all ok", files: map[string]string{changelogFile: clean, claude.SkillPath: skill}, wantLines: []string{
-		okChangelog, okPath + " (/bin/changelog)", okSkill}},
-	{name: "no changelog", files: map[string]string{claude.SkillPath: skill}, wantCode: 1, wantLines: []string{
-		"FAIL  CHANGELOG.md does not exist; create it with the init command", okPath, okSkill}},
-	{name: "a changelog that cannot be read", files: map[string]string{"CHANGELOG.md/x": "", claude.SkillPath: skill}, wantCode: 1, wantLines: []string{
-		"FAIL  CHANGELOG.md cannot be read (", okPath, okSkill}},
-	{name: "a changelog with problems", files: map[string]string{changelogFile: "## [1.0.0]\n", claude.SkillPath: skill}, wantCode: 1, wantLines: []string{
-		"FAIL  CHANGELOG.md does not pass check; list the problems with the check command", okPath, okSkill}},
-	{name: "not on PATH", files: map[string]string{changelogFile: clean, claude.SkillPath: skill}, missing: true, wantCode: 1, wantLines: []string{
-		okChangelog, "FAIL  changelog is not on PATH; install it as https://github.com/sviatsviatsviat/opinionated/blob/main/changelog/README.md#install says", okSkill}},
-	{name: "no skill", files: map[string]string{changelogFile: clean}, wantCode: 1, wantLines: []string{
-		okChangelog, okPath, "FAIL  the skill cannot be read ("}},
-	{name: "another skill", files: map[string]string{changelogFile: clean, claude.SkillPath: other}, wantCode: 1, wantLines: []string{
-		okChangelog, okPath, "FAIL  .claude/skills/changelog/SKILL.md differs from this binary's skill; replace it with: changelog install claude"}},
-	{name: "a skill checked out with CRLF", files: map[string]string{changelogFile: clean, claude.SkillPath: strings.ReplaceAll(skill, "\n", "\r\n")}, wantLines: []string{
-		okChangelog, okPath, okSkill}},
-	{name: "another changelog", files: map[string]string{otherLog: clean, claude.SkillPath: skill}, args: []string{fileFlag, otherLog}, wantLines: []string{
-		"ok    log.md passes check", okPath, okSkill}},
+	{name: "all ok", files: cleanFiles, plugins: installed, wantLines: []string{okChangelog, okPath + " (/bin/changelog)", okPlugin}},
+	{name: "no changelog", plugins: installed, wantCode: 1, wantLines: []string{
+		"FAIL  CHANGELOG.md does not exist; create it with the init command", okPath, okPlugin}},
+	{name: "a changelog that cannot be read", files: map[string]string{"CHANGELOG.md/x": ""}, plugins: installed, wantCode: 1, wantLines: []string{
+		"FAIL  CHANGELOG.md cannot be read (", okPath, okPlugin}},
+	{name: "a changelog with problems", files: map[string]string{changelogFile: "## [1.0.0]\n"}, plugins: installed, wantCode: 1, wantLines: []string{
+		"FAIL  CHANGELOG.md does not pass check; list the problems with the check command", okPath, okPlugin}},
+	{name: "not on PATH", files: cleanFiles, missing: true, plugins: installed, wantCode: 1, wantLines: []string{
+		okChangelog, "FAIL  changelog is not on PATH; install it as https://github.com/sviatsviatsviat/opinionated/blob/main/changelog/README.md#install says", okPlugin}},
+	{name: "another changelog", files: map[string]string{otherLog: clean}, args: []string{fileFlag, otherLog}, plugins: installed, wantLines: []string{
+		"ok    log.md passes check", okPath, okPlugin}},
+	{name: "a plugin for all projects", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "$OWN", "enabled": true}]`, wantLines: []string{
+		okChangelog, okPath, okPlugin}},
+	{name: "no plugin", files: cleanFiles, plugins: `[{"id": "other@opinionated", "version": "$OWN", "enabled": true}]`, wantCode: 1, wantLines: []string{
+		okChangelog, okPath, noPlugin}},
+	{name: "a disabled plugin", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "$OWN", "enabled": false, "projectPath": "$HERE"}]`, wantCode: 1, wantLines: []string{
+		okChangelog, okPath, "FAIL  the Claude Code plugin is disabled; enable it with: claude plugin enable changelog@opinionated"}},
+	{name: "the plugin of another project", files: map[string]string{changelogFile: clean, "other/x": ""}, plugins: `[{"id": "changelog@opinionated", "version": "$OWN", "enabled": true, "projectPath": "$HERE/other"}]`, wantCode: 1, wantLines: []string{
+		okChangelog, okPath, noPlugin}},
+	{name: "the plugin of a deleted project", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "$OWN", "enabled": true, "projectPath": "$HERE/gone"}]`, wantCode: 1, wantLines: []string{
+		okChangelog, okPath, noPlugin}},
+	{name: "an older plugin for all projects before the current one", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "0.0.1", "scope": "user", "enabled": true}, {"id": "changelog@opinionated", "version": "$OWN", "scope": "project", "enabled": true, "projectPath": "$HERE"}]`, wantCode: 1, wantLines: []string{
+		okChangelog, okPath, "FAIL  the Claude Code plugin is 0.0.1 but changelog is $OWN; update changelog, then the plugin with: claude plugin update changelog@opinionated --scope=user"}},
+	{name: "a failing claude", files: cleanFiles, claudeErr: errFake, wantCode: 1, wantLines: []string{
+		okChangelog, okPath, "FAIL  the Claude Code plugin cannot be checked (fake error); "}},
+	{name: "a list that is not JSON", files: cleanFiles, plugins: "none", wantCode: 1, wantLines: []string{
+		okChangelog, okPath, "FAIL  the Claude Code plugin cannot be checked (claude plugin list --json: "}},
 }
 
 func TestRun_doctor(t *testing.T) {
+	var manifest struct{ Version string }
+	if err := json.Unmarshal(pluginManifest, &manifest); err != nil {
+		t.Fatal(err)
+	}
 	for _, tt := range doctorCases {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -279,13 +301,21 @@ func TestRun_doctor(t *testing.T) {
 			if tt.missing {
 				env.lookPath = func(string) (string, error) { return "", errors.New("not found") }
 			}
+			// With / the path needs no escaping in JSON.
+			expand := strings.NewReplacer("$HERE", filepath.ToSlash(dir), "$OWN", manifest.Version).Replace
+			env.claude = func(command *exec.Cmd) ([]byte, error) {
+				if got := strings.Join(command.Args, " "); got != "claude plugin list --json" {
+					t.Errorf("ran %s", got)
+				}
+				return []byte(expand(tt.plugins)), tt.claudeErr
+			}
 			code := run(append(tt.args, "doctor"), env)
 			lines := strings.Split(strings.TrimSuffix(stdout.String(), "\n"), "\n")
 			if code != tt.wantCode || stderr.Len() != 0 || len(lines) != len(tt.wantLines) {
 				t.Fatalf("exit = %d, stdout = %q, stderr = %q, want exit %d and %d lines", code, &stdout, &stderr, tt.wantCode, len(tt.wantLines))
 			}
 			for i, want := range tt.wantLines {
-				if !strings.HasPrefix(lines[i], want) {
+				if want = expand(want); !strings.HasPrefix(lines[i], want) {
 					t.Errorf("line %d = %q, want it to start with %q", i, lines[i], want)
 				}
 			}
@@ -293,30 +323,42 @@ func TestRun_doctor(t *testing.T) {
 	}
 }
 
-const other = "my own skill\n"
-
 func TestRun_installClaude(t *testing.T) {
-	for name, files := range map[string]map[string]string{
-		"fresh":    {},
-		"existing": {claude.SkillPath: strings.Repeat(other, 100)},
-	} {
-		t.Run(name, func(t *testing.T) {
-			dir := t.TempDir()
-			writeFiles(t, dir, files)
-			t.Chdir(dir)
+	all := []string{
+		"claude plugin marketplace add sviatsviatsviat/opinionated --scope=project",
+		"claude plugin install changelog@opinionated --scope=project",
+		"claude plugin update changelog@opinionated --scope=project",
+	}
+	// The command that fails, len(all) for none.
+	for failing := range len(all) + 1 {
+		t.Run(strconv.Itoa(failing), func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := run([]string{"install", "claude"}, testEnv(strings.NewReader(""), &stdout, &stderr, nil))
-			if code != 0 || stdout.Len() != 0 || stderr.Len() != 0 {
-				t.Fatalf("exit = %d, stdout = %q, stderr = %q", code, &stdout, &stderr)
+			var calls []string
+			env := testEnv(strings.NewReader(""), &stdout, &stderr, nil)
+			env.claude = func(command *exec.Cmd) ([]byte, error) {
+				calls = append(calls, strings.Join(command.Args, " "))
+				if len(calls) == failing+1 {
+					return nil, errFake
+				}
+				return []byte("done\n"), nil
 			}
-			if got, err := os.ReadFile(claude.SkillPath); err != nil || string(got) != skill {
-				t.Fatalf("file = %q, %v", got, err)
+			wantCode, wantCalls, wantStderr := 1, all[:min(failing+1, len(all))], "changelog: error: fake error\n"
+			if failing == len(all) {
+				wantCode, wantStderr = 0, ""
+			}
+			code := run([]string{"install", "claude"}, env)
+			if code != wantCode || stdout.Len() != 0 || stderr.String() != wantStderr {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d and stderr %q", code, &stdout, &stderr, wantCode, wantStderr)
+			}
+			if !slices.Equal(calls, wantCalls) {
+				t.Errorf("ran %q, want %q", calls, wantCalls)
 			}
 		})
 	}
 }
 
 func TestSkill_namesEveryCommandButInstall(t *testing.T) {
+	skill := readText("plugin/skills/changelog/SKILL.md")
 	for _, command := range kong.Must(&app{}).Model.Children {
 		if command.Name != "install" && !strings.Contains(skill, "changelog "+command.Name) {
 			t.Errorf("the skill does not mention `changelog %s`", command.Name)

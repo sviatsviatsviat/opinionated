@@ -3,5 +3,5 @@ package install
 
 // Cmd groups the subcommands.
 type Cmd struct {
-	Claude ClaudeCmd `cmd:"" help:"install the skill for Claude Code"`
+	Claude ClaudeCmd `cmd:"" help:"install or update the plugin for Claude Code"`
 }

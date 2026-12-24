@@ -21,7 +21,7 @@ type Cmd struct {
 func (c Cmd) Run() error {
 	var report strings.Builder
 	failed := false
-	for _, check := range []func() (string, string){c.checkChangelog, c.checkPath, c.checkSkill} {
+	for _, check := range []func() (string, string){c.checkChangelog, c.checkPath, c.checkPlugin} {
 		ok, fail := check()
 		if fail == "" {
 			fmt.Fprintf(&report, "ok    %s\n", ok)
@@ -39,7 +39,7 @@ func (c Cmd) Run() error {
 
 // Help returns the long help.
 func (Cmd) Help() string {
-	return `Print one line per check, ok or FAIL with a fix, and exit 1 when any fails: the changelog can be read and passes check, changelog is on PATH, and the Claude Code skill is installed and equals what this binary installs.`
+	return `Print one line per check, ok or FAIL with a fix, and exit 1 when any fails: the changelog can be read and passes check, changelog is on PATH, and the Claude Code plugin is installed for the current directory, enabled and of the version of this binary.`
 }
 
 func (c Cmd) checkChangelog() (string, string) {
@@ -64,13 +64,10 @@ func (c Cmd) checkPath() (string, string) {
 	return fmt.Sprintf("changelog is on PATH (%s)", path), ""
 }
 
-func (c Cmd) checkSkill() (string, string) {
-	current, err := c.CheckSkill()
-	switch {
-	case err != nil:
-		return "", fmt.Sprintf("the skill cannot be read (%v); install it with: changelog install claude", err)
-	case !current:
-		return "", fmt.Sprintf("%s differs from this binary's skill; replace it with: changelog install claude", c.SkillPath)
+func (c Cmd) checkPlugin() (string, string) {
+	version, err := c.CheckPlugin()
+	if err != nil {
+		return "", err.Error()
 	}
-	return fmt.Sprintf("the skill is installed at %s", c.SkillPath), ""
+	return fmt.Sprintf("the Claude Code plugin is installed (%s)", version), ""
 }

@@ -2,6 +2,7 @@
 package main
 
 import (
+	_ "embed"
 	"io"
 	"os"
 	"os/exec"
@@ -33,6 +34,9 @@ Exit codes:
 
 Invalid usage or an impossible edit leaves the file as it was.`
 
+//go:embed plugin/.claude-plugin/plugin.json
+var pluginManifest []byte
+
 type app struct {
 	File    changelogfile.File `help:"path of the changelog" default:"CHANGELOG.md"`
 	Init    initcmd.Cmd        `cmd:"" help:"create the changelog with an empty Unreleased section"`
@@ -44,8 +48,8 @@ type app struct {
 	Remove  remove.Cmd         `cmd:"" help:"remove an Unreleased entry"`
 	Release release.Cmd        `cmd:"" help:"turn Unreleased into a release"`
 	Yank    yank.Cmd           `cmd:"" help:"mark a release as withdrawn"`
-	Install install.Cmd        `cmd:"" help:"install the skill that teaches a coding agent to use changelog"`
-	Doctor  doctor.Cmd         `cmd:"" help:"check the changelog, the binary on PATH and the skill"`
+	Install install.Cmd        `cmd:"" help:"install the plugin that teaches a coding agent to use changelog"`
+	Doctor  doctor.Cmd         `cmd:"" help:"check the changelog, the binary on PATH and the plugin"`
 }
 
 type environment struct {
@@ -54,10 +58,11 @@ type environment struct {
 	stderr   io.Writer
 	now      func() time.Time
 	lookPath func(command string) (string, error)
+	claude   func(command *exec.Cmd) ([]byte, error)
 }
 
 func main() {
-	env := environment{stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, now: time.Now, lookPath: exec.LookPath}
+	env := environment{stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, now: time.Now, lookPath: exec.LookPath, claude: claude.Run}
 	os.Exit(run(os.Args[1:], env))
 }
 
@@ -84,8 +89,9 @@ func run(args []string, env environment) int {
 	a.Remove.Deps = remove.Deps{Changelog: &a.File}
 	a.Release.Deps = release.Deps{Changelog: &a.File, Now: env.now}
 	a.Yank.Deps = yank.Deps{Changelog: &a.File}
-	a.Install.Claude.Deps = install.Deps{Install: claude.Install, SkillPath: claude.SkillPath}
-	a.Doctor.Deps = doctor.Deps{Changelog: &a.File, Stdout: env.stdout, LookPath: env.lookPath, CheckSkill: claude.Check, SkillPath: claude.SkillPath, Fail: func() { failed = true }}
+	plugin := claude.Plugin{Run: env.claude, Manifest: pluginManifest}
+	a.Install.Claude.Deps = install.Deps{Install: plugin.Install}
+	a.Doctor.Deps = doctor.Deps{Changelog: &a.File, Stdout: env.stdout, LookPath: env.lookPath, CheckPlugin: plugin.Check, Fail: func() { failed = true }}
 	parser := kong.Must(a,
 		kong.Name("changelog"),
 		kong.Description(description),

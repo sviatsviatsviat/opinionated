@@ -14,9 +14,9 @@ type Deps struct {
 	Stdout    io.Writer
 	// LookPath finds a command on PATH.
 	LookPath func(command string) (string, error)
-	// CheckSkill tells whether the installed skill is current.
-	CheckSkill func() (bool, error)
-	SkillPath  string
+	// CheckPlugin returns the version of the Claude Code plugin, or an error that
+	// tells how to fix the setup.
+	CheckPlugin func() (version string, err error)
 	// Fail makes the program exit with 1.
 	Fail func()
 }
