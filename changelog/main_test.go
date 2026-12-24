@@ -50,7 +50,7 @@ var runCases = []struct {
 	{name: "show an absent section", args: []string{showCmdName, "2.0.0"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: CHANGELOG.md has no section \"2.0.0\"\n"},
 	{name: "show a missing file", args: []string{showCmdName}, wantCode: 1, wantErr: openError},
 	{name: "no command", wantCode: 1, wantErr: "changelog: error: expected one of"},
-	{name: "unknown command", args: []string{"search"}, wantCode: 1, wantErr: "changelog: error: unexpected argument search"},
+	{name: "unknown command", args: []string{"nosuch"}, wantCode: 1, wantErr: "changelog: error: unexpected argument nosuch"},
 	{name: "unknown flag", args: []string{checkCmdName, "--nosuch"}, wantCode: 1, wantErr: "changelog: error: unknown flag --nosuch"},
 	{name: "help", args: []string{helpFlag}, wantHelp: help},
 	{name: "command help", args: []string{showCmdName, helpFlag}, wantHelp: "Usage: changelog show [<version>] [flags]"},
@@ -174,6 +174,41 @@ func TestRun_write(t *testing.T) {
 			}
 			if code != tt.wantCode || stdout.Len() != 0 || !strings.HasPrefix(stderr.String(), tt.wantErr) || (tt.wantErr == "" && stderr.Len() != 0) {
 				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d and %q on stderr", code, &stdout, &stderr, tt.wantCode, tt.wantErr)
+			}
+		})
+	}
+}
+
+const searchLog = "## [Unreleased]\n\n### Added\n\n- Dead link detection in docs.\n\n### Fixed\n\n- A crash on empty files.\n  Continuation line.\n\n## [v0.5.0] - 2026-01-02\n\n### Added\n\n- Detects dead links.\n- Another thing entirely.\n\n### Fixed\n\n- Link checker crash.\n"
+
+var searchCases = []struct {
+	name, args, wantOut, wantErr string
+}{
+	{name: "unreleased and released matches", args: "search dead links", wantOut: "v0.5.0 Added 1: Detects dead links.\nUnreleased Added 1: Dead link detection in docs.\nv0.5.0 Fixed 1: Link checker crash.\n"},
+	{name: "a multi-line entry", args: "search crash --kind=fixed", wantOut: "v0.5.0 Fixed 1: Link checker crash.\nUnreleased Fixed 1: A crash on empty files.\n  Continuation line.\n"},
+	{name: "a kind", args: "search dead links --kind=added", wantOut: "v0.5.0 Added 1: Detects dead links.\nUnreleased Added 1: Dead link detection in docs.\n"},
+	{name: "a limit", args: "search dead links --limit=1", wantOut: "v0.5.0 Added 1: Detects dead links.\n"},
+	{name: "limit zero", args: "search dead --limit=0", wantErr: "changelog: error: --limit must be at least 1"},
+	{name: "no match", args: "search zebra"},
+	{name: "a typo", args: "search dead lnks --kind=added", wantOut: "v0.5.0 Added 1: Detects dead links.\nUnreleased Added 1: Dead link detection in docs.\n"},
+	{name: "stop words only", args: "search the and", wantErr: "changelog: error: the query has no searchable words"},
+	{name: "an unknown kind", args: "search dead --kind=bogus", wantErr: "changelog: error: --kind must be one of"},
+}
+
+func TestRun_search(t *testing.T) {
+	for _, tt := range searchCases {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{changelogFile: searchLog})
+			t.Chdir(dir)
+			var stdout, stderr bytes.Buffer
+			code := run(strings.Fields(tt.args), strings.NewReader(""), &stdout, &stderr, time.Now)
+			wantCode := 0
+			if tt.wantErr != "" {
+				wantCode = 1
+			}
+			if code != wantCode || stdout.String() != tt.wantOut || !strings.HasPrefix(stderr.String(), tt.wantErr) || (tt.wantErr == "" && stderr.Len() != 0) {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d, %q and %q", code, &stdout, &stderr, wantCode, tt.wantOut, tt.wantErr)
 			}
 		})
 	}

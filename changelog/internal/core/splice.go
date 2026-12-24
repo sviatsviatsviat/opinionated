@@ -66,7 +66,7 @@ func verified(changed []byte, want []string, kind string, n int, entry string) (
 		for _, k := range section.Kinds {
 			if strings.EqualFold(k.Name, kind) && len(k.Entries) >= n {
 				e := k.Entries[n-1]
-				if string(bytes.TrimSpace(changed[e.Offset+1:e.End])) == entry && slices.Equal(outline(changed, e.Offset), want) {
+				if e.Text(changed) == entry && slices.Equal(outline(changed, e.Offset), want) {
 					return changed, nil
 				}
 			}
@@ -102,7 +102,7 @@ func outline(source []byte, skip int) []string {
 		for _, k := range section.Kinds {
 			for _, e := range k.Entries {
 				if e.Offset != skip {
-					lines = append(lines, fmt.Sprintf("%s|%s|%s", section.Title, k.Name, bytes.TrimSpace(source[e.Offset+1:e.End])))
+					lines = append(lines, fmt.Sprintf("%s|%s|%s", section.Title, k.Name, e.Text(source)))
 				}
 			}
 		}

@@ -1,6 +1,6 @@
 # changelog
 
-A small CLI to read, check and edit a [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) file by meaning, for coding agents: the Go module `github.com/sviatsviatsviat/opinionated/changelog`, released under the tags `changelog/vX.Y.Z`.
+A small CLI to read, search, check and edit a [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) file by meaning, for coding agents: the Go module `github.com/sviatsviatsviat/opinionated/changelog`, released under the tags `changelog/vX.Y.Z`.
 
 Agents get a changelog wrong in small ways: an entry under a released version, a second `### Added`, a heading that is not `## [X.Y.Z] - YYYY-MM-DD`. `changelog` reads the sections, kinds and entries as Markdown defines them, so headings in code fences and comments are not mistaken for structure, tells what is wrong and writes the edit from what it means, splicing bytes in so that the rest of the file stays as it was.
 
@@ -19,6 +19,12 @@ go install github.com/sviatsviatsviat/opinionated/changelog@latest
 ```sh
 changelog show
 changelog show v0.1.0 --raw
+```
+
+`search <query>...` prints the entries of all sections that match the words, best first; bullets outside a `###` kind are not searched. The output is one block per match, `<section> <kind> <number>: <text>`, where the number is the one `show` prints and continuation lines follow as written. Matching ignores case, stop words and word endings, and rarer words rank higher. A query word that no entry has matches its nearest spellings instead, within one edit for words of 4 to 6 letters and two for 7 or more, where swapping neighbouring letters is one edit; a word with a digit always matches exactly. `--kind=<kind>` keeps one kind and `--limit=<n>` the best n, 10 by default. No match prints nothing and exits 0; a query without searchable words is an error.
+
+```sh
+changelog search dead links --kind=fixed
 ```
 
 `check` prints each problem as `CHANGELOG.md:<line>: <problem>` and exits 1 when there is any; it prints nothing when the file is right. It reports:
@@ -59,3 +65,13 @@ Run these from the repository root:
 ## Changelog
 
 [CHANGELOG](CHANGELOG.md)
+
+## License
+
+[Apache 2.0](../LICENSE). The binary includes these libraries, all under the MIT License:
+
+- [Kong](https://github.com/alecthomas/kong) parses the command line.
+- [goldmark](https://github.com/yuin/goldmark) parses Markdown.
+- [semver](https://github.com/Masterminds/semver) parses and compares versions.
+- [snowball](https://github.com/kljensen/snowball) reduces words to their stems for `search`.
+- [go-edlib](https://github.com/hbollon/go-edlib) measures how far a misspelled word is from another for `search`.
