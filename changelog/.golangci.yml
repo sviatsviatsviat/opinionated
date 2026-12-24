@@ -80,21 +80,47 @@ linters:
         - ST1020
         - ST1021
         - ST1022
-    # Patterns match absolute file paths and "$test" is every _test.go file;
-    # never add an exclusion.
+    # The onion: core holds the logic, commands call it, the packages that reach
+    # the outside stand apart, and only the root package wires them together.
+    # Core and commands do no I/O, so their lists name each standard package too;
+    # a $ at the end keeps io from allowing io/ioutil. Patterns match absolute
+    # file paths; tests are included.
     depguard:
       rules:
-        internal-no-io-or-cli:
+        core:
+          list-mode: strict
+          files:
+            - "**/internal/core/**"
+          allow:
+            - bytes$
+            - fmt$
+            - regexp$
+            - slices$
+            - strings$
+            - testing$
+            - time$
+            - unicode$
+            - github.com/sviatsviatsviat/opinionated/changelog/internal/core
+            - github.com/Masterminds/semver/v3
+            - github.com/yuin/goldmark/v2
+        commands:
+          list-mode: strict
+          files:
+            - "**/internal/commands/**"
+          allow:
+            - fmt$
+            - io$
+            - strings$
+            - github.com/sviatsviatsviat/opinionated/changelog/internal/core
+        # Every other package under internal, a new one included.
+        outside:
+          list-mode: strict
           files:
             - "**/internal/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/alecthomas/kong
-              desc: only the root package parses the command line
-            - pkg: os
-              desc: only the root package does I/O
-            - pkg: os/exec
-              desc: only the root package does I/O
+            - "!**/internal/core/**"
+            - "!**/internal/commands/**"
+          allow:
+            - $gostd
     dupl:
       threshold: 80
     revive:

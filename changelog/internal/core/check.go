@@ -1,4 +1,4 @@
-package keepachangelog
+package core
 
 import (
 	"fmt"
@@ -10,7 +10,7 @@ import (
 	"github.com/Masterminds/semver/v3"
 )
 
-// Finding is a problem with the changelog; Line is 0 when it is not about a line.
+// Finding is a problem at a line of the changelog.
 type Finding struct {
 	Line    int
 	Message string
@@ -64,50 +64,6 @@ func Check(c *Changelog) []Finding {
 	}
 	slices.SortStableFunc(findings, func(a, b Finding) int { return a.Line - b.Line })
 	return findings
-}
-
-// CheckVersion reports a package version that is not the newest release; there is nothing to compare before the first release.
-func CheckVersion(c *Changelog, version string) []Finding {
-	newest, ok := newest(c)
-	switch {
-	case !ok:
-		return nil
-	case version == "":
-		return []Finding{{Message: `has no "version"`}}
-	case version != newest.version.Original():
-		return []Finding{{Message: fmt.Sprintf("version %s must equal the newest release %s of the changelog", version, newest.version.Original())}}
-	}
-	return nil
-}
-
-// CheckTags reports the tags made of prefix and a version that have no release section.
-func CheckTags(c *Changelog, prefix string, tags []string) []Finding {
-	var findings []Finding
-	for _, tag := range tags {
-		version, ok := strings.CutPrefix(tag, prefix)
-		if !ok {
-			continue
-		}
-		if _, err := semver.StrictNewVersion(version); err != nil {
-			continue
-		}
-		if !slices.ContainsFunc(c.Sections, func(s Section) bool {
-			r, ok := parseRelease(s)
-			return ok && r.version.Original() == version
-		}) {
-			findings = append(findings, Finding{Message: fmt.Sprintf("tag %s has no release section", tag)})
-		}
-	}
-	return findings
-}
-
-func newest(c *Changelog) (release, bool) {
-	for _, s := range c.Sections {
-		if r, ok := parseRelease(s); ok {
-			return r, true
-		}
-	}
-	return release{}, false
 }
 
 func oldestPrefix(c *Changelog) (string, bool) {

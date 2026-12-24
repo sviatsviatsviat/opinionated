@@ -1,4 +1,4 @@
-package keepachangelog
+package core
 
 import (
 	"slices"
@@ -126,53 +126,6 @@ func TestCheck(t *testing.T) {
 	for _, tt := range checkCases {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := Check(Parse([]byte(tt.source))); !slices.Equal(got, tt.want) {
-				t.Fatalf("findings = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestCheckVersion(t *testing.T) {
-	released := lines(unreleasedHeading, "## [v1.0.0] - 2026-01-02", "### Added", "- a")
-	tests := []struct {
-		name    string
-		source  string
-		version string
-		want    []Finding
-	}{
-		{name: "equal", source: released, version: "1.0.0"},
-		{name: "no release yet", source: lines(unreleasedHeading), version: "0.1.0"},
-		{name: "no release yet and no version", source: lines(unreleasedHeading)},
-		{name: "different", source: released, version: "1.1.0", want: []Finding{{Message: "version 1.1.0 must equal the newest release 1.0.0 of the changelog"}}},
-		{name: "with the v prefix", source: released, version: v100, want: []Finding{{Message: "version v1.0.0 must equal the newest release 1.0.0 of the changelog"}}},
-		{name: "no version", source: released, want: []Finding{{Message: `has no "version"`}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := CheckVersion(Parse([]byte(tt.source)), tt.version); !slices.Equal(got, tt.want) {
-				t.Fatalf("findings = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestCheckTags(t *testing.T) {
-	source := lines(unreleasedHeading, "## [v1.1.0-rc.1] - 2026-01-03", "### Added", "- a", "## [v1.0.0] - 2026-01-02", "### Added", "- b")
-	tests := []struct {
-		name   string
-		prefix string
-		tags   []string
-		want   []Finding
-	}{
-		{name: "every tag has a section", prefix: "v", tags: []string{v100, "v1.1.0-rc.1"}},
-		{name: "an untagged release is fine", prefix: "v"},
-		{name: "a tag without a section", prefix: "v", tags: []string{v100, "v0.9.0", "v1.1.0"}, want: []Finding{{Message: "tag v0.9.0 has no release section"}, {Message: "tag v1.1.0 has no release section"}}},
-		{name: "other tags are ignored", prefix: "yeslint/v", tags: []string{"v0.9.0", "gopinionated-lint/v0.9.0", "yeslint/nightly", "yeslint/v1", "yeslint/v1.0.0"}},
-		{name: "a prefixed tag without a section", prefix: "yeslint/v", tags: []string{"yeslint/v0.9.0"}, want: []Finding{{Message: "tag yeslint/v0.9.0 has no release section"}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := CheckTags(Parse([]byte(source)), tt.prefix, tt.tags); !slices.Equal(got, tt.want) {
 				t.Fatalf("findings = %v, want %v", got, tt.want)
 			}
 		})
