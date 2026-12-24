@@ -1,4 +1,4 @@
-package keepachangelog
+package core
 
 import (
 	"fmt"

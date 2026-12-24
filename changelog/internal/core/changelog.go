@@ -1,6 +1,6 @@
-// Package keepachangelog parses a Keep a Changelog file into sections, kinds
+// Package core parses a Keep a Changelog file into sections, kinds
 // of change and entries, and checks its format.
-package keepachangelog
+package core
 
 import (
 	"strings"

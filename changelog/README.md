@@ -28,12 +28,6 @@ changelog show v0.1.0 --raw
 - a release without entries, or not older than the release above it;
 - a `###` heading that is not one of Added, Changed, Deprecated, Removed, Fixed and Security, or that repeats in a section.
 
-The problems of the two flags below have no line: `<file>: <problem>`. `--package-json=<path>` also requires the `version` of that file to equal the newest release; before the first release there is nothing to compare. `--git-tags=<prefix>`, such as `v` or `yeslint/v`, or empty for bare `1.0.0` tags, also requires a release section for every tag reachable from `HEAD` that is the prefix and a SemVer version; git runs in the changelog's directory, and a git failure is an error.
-
-```sh
-changelog check --package-json=package.json --git-tags=v
-```
-
 ## Development
 
 Run these from the repository root:
