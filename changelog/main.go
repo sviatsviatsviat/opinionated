@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"time"
 
 	"github.com/alecthomas/kong"
@@ -25,6 +26,7 @@ import (
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/show"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/version"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/yank"
+	"github.com/sviatsviatsviat/opinionated/changelog/internal/npm"
 )
 
 const description = `changelog — read, search, check and edit a Keep a Changelog file by meaning, and teach coding agents to use it (install, doctor).
@@ -94,7 +96,7 @@ func run(args []string, env environment) int {
 	a.Init.Deps = initcmd.Deps{Changelog: &a.File}
 	a.Show.Deps = show.Deps{Changelog: &a.File, Stdout: env.stdout}
 	a.Search.Deps = search.Deps{Changelog: &a.File, Stdout: env.stdout}
-	a.Check.Deps = check.Deps{Changelog: &a.File, Stdout: env.stdout, Fail: func() { failed = true }}
+	a.Check.Deps = check.Deps{Changelog: &a.File, Stdout: env.stdout, NpmVersion: func() (string, string, error) { return npm.Version(filepath.Dir(a.File.Path())) }, Fail: func() { failed = true }}
 	a.Add.Deps = add.Deps{ChangeEntry: changeEntry}
 	a.Edit.Deps = edit.Deps{ChangeEntry: changeEntry}
 	a.Remove.Deps = remove.Deps{Changelog: &a.File}

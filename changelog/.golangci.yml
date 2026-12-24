@@ -65,6 +65,8 @@ linters:
     gosec:
       severity: medium
       confidence: medium
+      excludes:
+        - G304 # every path comes from the user of the command
     # Lead-name godoc: exported comments must begin with the identifier
     # (optional leading article for types). Enforced by:
     #   - revive rule "exported" (missing docs + "should be of the form X ...")

@@ -40,7 +40,7 @@ Then change Unreleased. `-` reads the entry from stdin, which avoids shell quoti
     ENTRY
     changelog remove added 2
 
-Entry numbers are the ones `show` prints and shift after `remove`; run `show` again before the next edit. Then run `changelog check`; it prints nothing when the file is right. Fix a problem it reports by editing the file by hand, then run it again. `changelog init` creates a changelog that does not exist yet.
+Entry numbers are the ones `show` prints and shift after `remove`; run `show` again before the next edit. Then run `changelog check`; it prints nothing when the file is right. Fix a problem it reports by editing the file by hand, then run it again. For an npm package run `changelog check npm` instead: it also reports a version in `package.json` that is not the newest release, which you fix in `package.json`. `changelog init` creates a changelog that does not exist yet.
 
 ## Releasing
 
