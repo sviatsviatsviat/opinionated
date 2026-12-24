@@ -116,6 +116,7 @@ linters:
             - errors$
             - fmt$
             - io$
+            - io/fs$
             - strings$
             - time$
             - github.com/sviatsviatsviat/opinionated/changelog/internal/core

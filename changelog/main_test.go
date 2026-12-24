@@ -3,12 +3,17 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"testing/iotest"
 	"time"
+
+	"github.com/alecthomas/kong"
+
+	"github.com/sviatsviatsviat/opinionated/changelog/internal/agents/claude"
 )
 
 const (
@@ -56,6 +61,10 @@ var runCases = []struct {
 	{name: "command help", args: []string{showCmdName, helpFlag}, wantHelp: "Usage: changelog show [<version>] [flags]"},
 }
 
+func testEnv(stdin io.Reader, stdout, stderr io.Writer, now func() time.Time) environment {
+	return environment{stdin: stdin, stdout: stdout, stderr: stderr, now: now, lookPath: func(string) (string, error) { return "/bin/changelog", nil }}
+}
+
 func writeFiles(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
 	for name, content := range files {
@@ -76,7 +85,7 @@ func TestRun(t *testing.T) {
 			writeFiles(t, dir, tt.files)
 			t.Chdir(dir)
 			var stdout, stderr bytes.Buffer
-			code := run(tt.args, strings.NewReader(""), &stdout, &stderr, time.Now)
+			code := run(tt.args, testEnv(strings.NewReader(""), &stdout, &stderr, time.Now))
 			if code != tt.wantCode {
 				t.Errorf("exit = %d, want %d", code, tt.wantCode)
 			}
@@ -113,7 +122,7 @@ var writeCases = []struct {
 }{
 	{name: addCmdName, args: []string{addCmdName, addedKind, "c"}, file: base, wantFile: strings.Replace(base, "- b\n", "- b\n- c\n", 1)},
 	{name: "add from stdin", args: []string{addCmdName, fixedKind, "-"}, stdin: "uses `x`\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- uses `x`\n\n## [v1.0.0]", 1)},
-	{name: "add to a missing --file", args: []string{fileFlag, "log.md", addCmdName, addedKind, "c"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: open log.md:"},
+	{name: "add to a missing --file", args: []string{fileFlag, otherLog, addCmdName, addedKind, "c"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: open log.md:"},
 	{name: editCmdName, args: []string{editCmdName, addedKind, "2", "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1)},
 	{name: "edit from stdin", args: []string{editCmdName, addedKind, "1", "-"}, stdin: " A \n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1)},
 	{name: removeCmdName, args: []string{removeCmdName, addedKind, "1"}, file: base, wantFile: strings.Replace(base, "- a\n", "", 1)},
@@ -147,7 +156,7 @@ func TestRun_leavesStdinUnread(t *testing.T) {
 	} {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := run(tt.args, iotest.ErrReader(errors.New("stdin was read")), &stdout, &stderr, time.Now)
+			code := run(tt.args, testEnv(iotest.ErrReader(errors.New("stdin was read")), &stdout, &stderr, time.Now))
 			if code != tt.wantCode || !strings.HasPrefix(stdout.String(), tt.wantOut) || !strings.HasPrefix(stderr.String(), tt.wantErr) {
 				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d, %q and %q", code, &stdout, &stderr, tt.wantCode, tt.wantOut, tt.wantErr)
 			}
@@ -167,7 +176,7 @@ func TestRun_write(t *testing.T) {
 			t.Chdir(dir)
 			now := func() time.Time { return time.Date(2026, time.December, 24, 10, 0, 0, 0, time.Local) }
 			var stdout, stderr bytes.Buffer
-			code := run(tt.args, strings.NewReader(tt.stdin), &stdout, &stderr, now)
+			code := run(tt.args, testEnv(strings.NewReader(tt.stdin), &stdout, &stderr, now))
 			got, err := os.ReadFile(changelogFile)
 			if (tt.wantFile != "" || tt.empty) && (err != nil || string(got) != tt.wantFile) {
 				t.Errorf("file = %q, %v, want %q", got, err, tt.wantFile)
@@ -202,7 +211,7 @@ func TestRun_search(t *testing.T) {
 			writeFiles(t, dir, map[string]string{changelogFile: searchLog})
 			t.Chdir(dir)
 			var stdout, stderr bytes.Buffer
-			code := run(strings.Fields(tt.args), strings.NewReader(""), &stdout, &stderr, time.Now)
+			code := run(strings.Fields(tt.args), testEnv(strings.NewReader(""), &stdout, &stderr, time.Now))
 			wantCode := 0
 			if tt.wantErr != "" {
 				wantCode = 1
@@ -211,5 +220,106 @@ func TestRun_search(t *testing.T) {
 				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d, %q and %q", code, &stdout, &stderr, wantCode, tt.wantOut, tt.wantErr)
 			}
 		})
+	}
+}
+
+const (
+	okChangelog = "ok    CHANGELOG.md passes check"
+	okPath      = "ok    changelog is on PATH"
+	otherLog    = "log.md"
+	okSkill     = "ok    the skill is installed at .claude/skills/changelog/SKILL.md"
+)
+
+func readText(path string) string {
+	text, err := os.ReadFile(path)
+	if err != nil {
+		panic(err)
+	}
+	return string(text)
+}
+
+var skill = readText("internal/agents/claude/skill.md")
+
+var doctorCases = []struct {
+	name      string
+	files     map[string]string
+	args      []string
+	missing   bool
+	wantCode  int
+	wantLines []string
+}{
+	{name: "all ok", files: map[string]string{changelogFile: clean, claude.SkillPath: skill}, wantLines: []string{
+		okChangelog, okPath + " (/bin/changelog)", okSkill}},
+	{name: "no changelog", files: map[string]string{claude.SkillPath: skill}, wantCode: 1, wantLines: []string{
+		"FAIL  CHANGELOG.md does not exist; create it with the init command", okPath, okSkill}},
+	{name: "a changelog that cannot be read", files: map[string]string{"CHANGELOG.md/x": "", claude.SkillPath: skill}, wantCode: 1, wantLines: []string{
+		"FAIL  CHANGELOG.md cannot be read (", okPath, okSkill}},
+	{name: "a changelog with problems", files: map[string]string{changelogFile: "## [1.0.0]\n", claude.SkillPath: skill}, wantCode: 1, wantLines: []string{
+		"FAIL  CHANGELOG.md does not pass check; list the problems with the check command", okPath, okSkill}},
+	{name: "not on PATH", files: map[string]string{changelogFile: clean, claude.SkillPath: skill}, missing: true, wantCode: 1, wantLines: []string{
+		okChangelog, "FAIL  changelog is not on PATH; install it with: go install github.com/sviatsviatsviat/opinionated/changelog@latest", okSkill}},
+	{name: "no skill", files: map[string]string{changelogFile: clean}, wantCode: 1, wantLines: []string{
+		okChangelog, okPath, "FAIL  the skill cannot be read ("}},
+	{name: "another skill", files: map[string]string{changelogFile: clean, claude.SkillPath: other}, wantCode: 1, wantLines: []string{
+		okChangelog, okPath, "FAIL  .claude/skills/changelog/SKILL.md differs from this binary's skill; replace it with: changelog install claude"}},
+	{name: "a skill checked out with CRLF", files: map[string]string{changelogFile: clean, claude.SkillPath: strings.ReplaceAll(skill, "\n", "\r\n")}, wantLines: []string{
+		okChangelog, okPath, okSkill}},
+	{name: "another changelog", files: map[string]string{otherLog: clean, claude.SkillPath: skill}, args: []string{fileFlag, otherLog}, wantLines: []string{
+		"ok    log.md passes check", okPath, okSkill}},
+}
+
+func TestRun_doctor(t *testing.T) {
+	for _, tt := range doctorCases {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, tt.files)
+			t.Chdir(dir)
+			var stdout, stderr bytes.Buffer
+			env := testEnv(strings.NewReader(""), &stdout, &stderr, nil)
+			if tt.missing {
+				env.lookPath = func(string) (string, error) { return "", errors.New("not found") }
+			}
+			code := run(append(tt.args, "doctor"), env)
+			lines := strings.Split(strings.TrimSuffix(stdout.String(), "\n"), "\n")
+			if code != tt.wantCode || stderr.Len() != 0 || len(lines) != len(tt.wantLines) {
+				t.Fatalf("exit = %d, stdout = %q, stderr = %q, want exit %d and %d lines", code, &stdout, &stderr, tt.wantCode, len(tt.wantLines))
+			}
+			for i, want := range tt.wantLines {
+				if !strings.HasPrefix(lines[i], want) {
+					t.Errorf("line %d = %q, want it to start with %q", i, lines[i], want)
+				}
+			}
+		})
+	}
+}
+
+const other = "my own skill\n"
+
+func TestRun_installClaude(t *testing.T) {
+	for name, files := range map[string]map[string]string{
+		"fresh":    {},
+		"existing": {claude.SkillPath: strings.Repeat(other, 100)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, files)
+			t.Chdir(dir)
+			var stdout, stderr bytes.Buffer
+			code := run([]string{"install", "claude"}, testEnv(strings.NewReader(""), &stdout, &stderr, nil))
+			if code != 0 || stdout.Len() != 0 || stderr.Len() != 0 {
+				t.Fatalf("exit = %d, stdout = %q, stderr = %q", code, &stdout, &stderr)
+			}
+			if got, err := os.ReadFile(claude.SkillPath); err != nil || string(got) != skill {
+				t.Fatalf("file = %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestSkill_namesEveryCommandButInstall(t *testing.T) {
+	for _, command := range kong.Must(&app{}).Model.Children {
+		if command.Name != "install" && !strings.Contains(skill, "changelog "+command.Name) {
+			t.Errorf("the skill does not mention `changelog %s`", command.Name)
+		}
 	}
 }
