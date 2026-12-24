@@ -4,15 +4,19 @@ package main
 import (
 	"io"
 	"os"
+	"os/exec"
 	"time"
 
 	"github.com/alecthomas/kong"
 
+	"github.com/sviatsviatsviat/opinionated/changelog/internal/agents/claude"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/changelogfile"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/add"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/check"
+	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/doctor"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/edit"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/initcmd"
+	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/install"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/release"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/remove"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/search"
@@ -20,12 +24,12 @@ import (
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/yank"
 )
 
-const description = `changelog — read, search, check and edit a Keep a Changelog file by meaning.
+const description = `changelog — read, search, check and edit a Keep a Changelog file by meaning, and teach coding agents to use it (install, doctor).
 
 Exit codes:
 
 	0  success
-	1  invalid usage, a command error or findings of check
+	1  invalid usage, a command error or findings of check or doctor
 
 Invalid usage or an impossible edit leaves the file as it was.`
 
@@ -40,19 +44,30 @@ type app struct {
 	Remove  remove.Cmd         `cmd:"" help:"remove an Unreleased entry"`
 	Release release.Cmd        `cmd:"" help:"turn Unreleased into a release"`
 	Yank    yank.Cmd           `cmd:"" help:"mark a release as withdrawn"`
+	Install install.Cmd        `cmd:"" help:"install the skill that teaches a coding agent to use changelog"`
+	Doctor  doctor.Cmd         `cmd:"" help:"check the changelog, the binary on PATH and the skill"`
+}
+
+type environment struct {
+	stdin    io.Reader
+	stdout   io.Writer
+	stderr   io.Writer
+	now      func() time.Time
+	lookPath func(command string) (string, error)
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, time.Now))
+	env := environment{stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, now: time.Now, lookPath: exec.LookPath}
+	os.Exit(run(os.Args[1:], env))
 }
 
-func run(args []string, stdin io.Reader, stdout, stderr io.Writer, now func() time.Time) int {
+func run(args []string, env environment) int {
 	a := &app{}
 	helped, failed := false, false
 	changeEntry := func(arg string, edit func(source []byte, entry string) ([]byte, error)) error {
 		entry := arg
 		if arg == "-" {
-			text, err := io.ReadAll(stdin)
+			text, err := io.ReadAll(env.stdin)
 			if err != nil {
 				return err
 			}
@@ -61,18 +76,20 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, now func() ti
 		return a.File.Change(func(source []byte) ([]byte, error) { return edit(source, entry) })
 	}
 	a.Init.Deps = initcmd.Deps{Changelog: &a.File}
-	a.Show.Deps = show.Deps{Changelog: &a.File, Stdout: stdout}
-	a.Search.Deps = search.Deps{Changelog: &a.File, Stdout: stdout}
-	a.Check.Deps = check.Deps{Changelog: &a.File, Stdout: stdout, Fail: func() { failed = true }}
+	a.Show.Deps = show.Deps{Changelog: &a.File, Stdout: env.stdout}
+	a.Search.Deps = search.Deps{Changelog: &a.File, Stdout: env.stdout}
+	a.Check.Deps = check.Deps{Changelog: &a.File, Stdout: env.stdout, Fail: func() { failed = true }}
 	a.Add.Deps = add.Deps{ChangeEntry: changeEntry}
 	a.Edit.Deps = edit.Deps{ChangeEntry: changeEntry}
 	a.Remove.Deps = remove.Deps{Changelog: &a.File}
-	a.Release.Deps = release.Deps{Changelog: &a.File, Now: now}
+	a.Release.Deps = release.Deps{Changelog: &a.File, Now: env.now}
 	a.Yank.Deps = yank.Deps{Changelog: &a.File}
+	a.Install.Claude.Deps = install.Deps{Install: claude.Install, SkillPath: claude.SkillPath}
+	a.Doctor.Deps = doctor.Deps{Changelog: &a.File, Stdout: env.stdout, LookPath: env.lookPath, CheckSkill: claude.Check, SkillPath: claude.SkillPath, Fail: func() { failed = true }}
 	parser := kong.Must(a,
 		kong.Name("changelog"),
 		kong.Description(description),
-		kong.Writers(stdout, stderr),
+		kong.Writers(env.stdout, env.stderr),
 		// Kong keeps parsing after --help, so remember it instead of exiting.
 		kong.Exit(func(int) { helped = true }),
 	)

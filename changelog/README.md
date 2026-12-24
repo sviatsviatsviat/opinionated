@@ -54,6 +54,18 @@ changelog release v0.2.0
 
 `yank <version>` marks a release as withdrawn: it adds ` [YANKED]` after the date in its heading and changes nothing else. The version ignores case and a leading `v`. A missing or already yanked release and a heading that is not a valid release heading are errors. Unpublishing the release is not done for you.
 
+`install claude` writes the Claude Code skill to `.claude/skills/changelog/SKILL.md` in the current directory, replacing an existing file. The skill holds the instructions the agent follows: what gets an entry, how to write it, and which commands to run. While it uses the skill, until your next message, Claude Code runs `changelog` commands without asking for permission, so it may ask for permission to use the skill instead. Install it again after an update of `changelog`; `doctor` tells when the two differ.
+
+`doctor` prints one line per check, `ok` or `FAIL` with the fix, and exits 1 when any check fails: the changelog (`--file`) passes `check`, `changelog` is on the `PATH`, and the Claude Code skill is installed and equals what this binary would write.
+
+## Use with Claude Code
+
+```sh
+go install github.com/sviatsviatsviat/opinionated/changelog@latest
+changelog install claude
+changelog doctor
+```
+
 ## Development
 
 Run these from the repository root:
