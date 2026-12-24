@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [v0.2.1] - 2026-12-24
+
 ### Fixed
 
 - `install claude` installs the plugin of the same version as `changelog` and pins its release in `.claude/settings.json`. It used to install the newest plugin, whose skill can name commands an older `changelog` lacks, and to drop a pin the project had. When the versions differ, `doctor` now says to run `install claude`, and names the command for a copy in another scope.
