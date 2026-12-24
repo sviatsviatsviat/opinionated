@@ -1,5 +1,5 @@
 // Package core parses a Keep a Changelog file into sections, kinds
-// of change and entries, and checks its format.
+// of change and entries, checks its format and edits it.
 package core
 
 import (
@@ -10,6 +10,7 @@ import (
 // Changelog is the sections of a changelog, newest first as written.
 type Changelog struct {
 	Sections []Section
+	end      int
 }
 
 // Find returns the section of version, ignoring case and a leading v, such as "unreleased" or "v1.2.0".

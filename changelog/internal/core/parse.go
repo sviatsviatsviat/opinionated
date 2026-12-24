@@ -21,40 +21,63 @@ func Parse(source []byte) *Changelog {
 		if following := n.NextSibling(); following != nil {
 			next = following.Pos()
 		}
-		blocks = append(blocks, block{node: n, end: len(bytes.TrimRight(source[:next], " \t\r\n"))})
+		blocks = append(blocks, block{node: n, end: trimmedEnd(source, next)})
 	}
 	c := &Changelog{}
 	var section *Section
 	var kind *Kind
 	for _, b := range blocks {
 		heading, isHeading := b.node.(*ast.Heading)
+		isDefinition := b.node.Kind() == ast.KindLinkReferenceDefinition
 		switch {
-		case b.node.Kind() == ast.KindLinkReferenceDefinition:
+		case isDefinition:
 		case isHeading && heading.Level <= 2:
 			section, kind = nil, nil
 			if heading.Level == 2 {
 				title := headingText(source, b.node)
-				c.Sections = append(c.Sections, Section{Title: title, Label: label(title), Line: line(source, b.node.Pos()), start: b.end, end: b.end})
+				c.Sections = append(c.Sections, Section{Title: title, Label: label(title), Line: line(source, b.node.Pos()), headStart: lineStart(source, b.node.Pos()), start: b.end, end: b.end})
 				section = &c.Sections[len(c.Sections)-1]
 			}
 		case section == nil:
-		case isHeading && heading.Level == 3:
-			section.end = b.end
-			section.Kinds = append(section.Kinds, Kind{Name: headingText(source, b.node), Line: line(source, b.node.Pos())})
-			kind = &section.Kinds[len(section.Kinds)-1]
 		default:
-			section.end = b.end
-			if list, ok := b.node.(*ast.List); ok && !list.IsOrdered() {
-				for item := list.FirstChild(); item != nil; item = item.NextSibling() {
-					section.hasEntries = section.hasEntries || item.HasChildren()
-					if kind != nil {
-						kind.Entries = append(kind.Entries, Entry{Number: len(kind.Entries) + 1, Offset: item.Pos()})
-					}
-				}
+			if isHeading && heading.Level == 3 {
+				section.Kinds = append(section.Kinds, Kind{Name: headingText(source, b.node), Line: line(source, b.node.Pos()), start: lineStart(source, b.node.Pos()), headEnd: b.end, end: b.end})
+				kind = &section.Kinds[len(section.Kinds)-1]
+			} else if list, ok := b.node.(*ast.List); ok && !list.IsOrdered() {
+				addEntries(source, section, kind, list, b.end)
 			}
+			if kind != nil {
+				kind.end = b.end
+			}
+			section.end = b.end
+		}
+		if !isDefinition {
+			c.end = b.end
 		}
 	}
 	return c
+}
+
+func addEntries(source []byte, section *Section, kind *Kind, list *ast.List, end int) {
+	for item := list.FirstChild(); item != nil; item = item.NextSibling() {
+		section.hasEntries = section.hasEntries || item.HasChildren()
+		if kind == nil {
+			continue
+		}
+		itemEnd := end
+		if next := item.NextSibling(); next != nil {
+			itemEnd = trimmedEnd(source, next.Pos())
+		}
+		kind.Entries = append(kind.Entries, Entry{Number: len(kind.Entries) + 1, Offset: item.Pos(), End: itemEnd})
+	}
+}
+
+func trimmedEnd(source []byte, next int) int {
+	return len(bytes.TrimRight(source[:next], " \t\r\n"))
+}
+
+func lineStart(source []byte, offset int) int {
+	return bytes.LastIndexByte(source[:offset], '\n') + 1
 }
 
 func headingText(source []byte, node ast.Node) string {

@@ -34,5 +34,5 @@ func (c Cmd) Run() error {
 func (Cmd) Help() string {
 	return `Print each problem as <file>:<line>: <problem>, and exit 1 when there is any.
 
-The first section must be "## [Unreleased]". Every other must be "## [X.Y.Z] - YYYY-MM-DD", with the v prefix of the oldest release on all of them, have an entry and be older than the section above it. Each ### must be one of Added, Changed, Deprecated, Removed, Fixed and Security, once in a section.`
+The first section must be "## [Unreleased]". Every other must be "## [X.Y.Z] - YYYY-MM-DD", followed by " [YANKED]" when the release was withdrawn, with the v prefix of the oldest release on all of them, have an entry and be older than the section above it. Each ### must be one of Added, Changed, Deprecated, Removed, Fixed and Security, once in a section.`
 }

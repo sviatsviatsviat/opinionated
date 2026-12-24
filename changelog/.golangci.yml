@@ -111,6 +111,7 @@ linters:
             - fmt$
             - io$
             - strings$
+            - time$
             - github.com/sviatsviatsviat/opinionated/changelog/internal/core
         # Every other package under internal, a new one included.
         outside:

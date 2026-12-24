@@ -2,18 +2,30 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
+	"time"
 )
 
 const (
-	clean         = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n\n## [v1.0.0] - 2026-01-02\n\n### Added\n\n- d\n"
-	help          = "Usage: changelog <command> [flags]"
-	changelogFile = "CHANGELOG.md"
-	checkCmdName  = "check"
-	showCmdName   = "show"
+	fileFlag       = "--file"
+	helpFlag       = "--help"
+	openError      = "changelog: error: open CHANGELOG.md:"
+	initCmdName    = "init"
+	addCmdName     = "add"
+	editCmdName    = "edit"
+	removeCmdName  = "remove"
+	releaseCmdName = "release"
+	yankCmdName    = "yank"
+	clean          = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n\n## [v1.0.0] - 2026-01-02\n\n### Added\n\n- d\n"
+	help           = "Usage: changelog <command> [flags]"
+	changelogFile  = "CHANGELOG.md"
+	checkCmdName   = "check"
+	showCmdName    = "show"
 )
 
 var runCases = []struct {
@@ -28,20 +40,20 @@ var runCases = []struct {
 	{name: "check passes silently", args: []string{checkCmdName}, files: map[string]string{changelogFile: clean}},
 	{name: "check with findings", args: []string{checkCmdName}, files: map[string]string{changelogFile: "## [1.0.0]\n"}, wantCode: 1,
 		wantOut: "CHANGELOG.md:1: the first section must be \"## [Unreleased]\"\nCHANGELOG.md:1: \"## [1.0.0]\" must be \"## [X.Y.Z] - YYYY-MM-DD\"\n"},
-	{name: "check a file by path", args: []string{"--file", "docs/log.md", "check"}, files: map[string]string{"docs/log.md": "## [Unreleased]\n### Added\n### Added\n"}, wantCode: 1,
+	{name: "check a file by path", args: []string{fileFlag, "docs/log.md", "check"}, files: map[string]string{"docs/log.md": "## [Unreleased]\n### Added\n### Added\n"}, wantCode: 1,
 		wantOut: "docs/log.md:3: \"### Added\" appears twice in the section\n"},
-	{name: "check a missing file", args: []string{checkCmdName}, wantCode: 1, wantErr: "changelog: error: open CHANGELOG.md:"},
+	{name: "check a missing file", args: []string{checkCmdName}, wantCode: 1, wantErr: openError},
 	{name: "show Unreleased by default", args: []string{showCmdName}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. a\n2. b\n\n### Fixed\n\n1. c\n"},
 	{name: "show raw", args: []string{showCmdName, "--raw"}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n"},
 	{name: "show a version", args: []string{showCmdName, "1.0.0"}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. d\n"},
 	{name: "show an empty section", args: []string{showCmdName}, files: map[string]string{changelogFile: "## [Unreleased]\n\n## [1.0.0] - 2026-01-02\n"}},
 	{name: "show an absent section", args: []string{showCmdName, "2.0.0"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: CHANGELOG.md has no section \"2.0.0\"\n"},
-	{name: "show a missing file", args: []string{showCmdName}, wantCode: 1, wantErr: "changelog: error: open CHANGELOG.md:"},
+	{name: "show a missing file", args: []string{showCmdName}, wantCode: 1, wantErr: openError},
 	{name: "no command", wantCode: 1, wantErr: "changelog: error: expected one of"},
-	{name: "unknown command", args: []string{"add"}, wantCode: 1, wantErr: "changelog: error: unexpected argument add"},
+	{name: "unknown command", args: []string{"search"}, wantCode: 1, wantErr: "changelog: error: unexpected argument search"},
 	{name: "unknown flag", args: []string{checkCmdName, "--nosuch"}, wantCode: 1, wantErr: "changelog: error: unknown flag --nosuch"},
-	{name: "help", args: []string{"--help"}, wantHelp: help},
-	{name: "command help", args: []string{showCmdName, "--help"}, wantHelp: "Usage: changelog show [<version>] [flags]"},
+	{name: "help", args: []string{helpFlag}, wantHelp: help},
+	{name: "command help", args: []string{showCmdName, helpFlag}, wantHelp: "Usage: changelog show [<version>] [flags]"},
 }
 
 func writeFiles(t *testing.T, dir string, files map[string]string) {
@@ -64,7 +76,7 @@ func TestRun(t *testing.T) {
 			writeFiles(t, dir, tt.files)
 			t.Chdir(dir)
 			var stdout, stderr bytes.Buffer
-			code := run(tt.args, &stdout, &stderr)
+			code := run(tt.args, strings.NewReader(""), &stdout, &stderr, time.Now)
 			if code != tt.wantCode {
 				t.Errorf("exit = %d, want %d", code, tt.wantCode)
 			}
@@ -77,6 +89,91 @@ func TestRun(t *testing.T) {
 			}
 			if !strings.HasPrefix(stderr.String(), tt.wantErr) || (tt.wantErr == "" && stderr.Len() != 0) {
 				t.Errorf("stderr = %q, want %q", &stderr, tt.wantErr)
+			}
+		})
+	}
+}
+
+const (
+	base      = "## [Unreleased]\n\n### Added\n\n- a\n- b\n\n## [v1.0.0] - 2026-01-02\n\n### Added\n\n- d\n"
+	initFile  = "# Changelog\n\nAll notable changes to this project are documented here.\n\nThe format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).\n\n## [Unreleased]\n"
+	addedKind = "added"
+	fixedKind = "fixed"
+)
+
+var writeCases = []struct {
+	name     string
+	args     []string
+	stdin    string
+	file     string
+	wantFile string
+	empty    bool
+	wantCode int
+	wantErr  string
+}{
+	{name: addCmdName, args: []string{addCmdName, addedKind, "c"}, file: base, wantFile: strings.Replace(base, "- b\n", "- b\n- c\n", 1)},
+	{name: "add from stdin", args: []string{addCmdName, fixedKind, "-"}, stdin: "uses `x`\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- uses `x`\n\n## [v1.0.0]", 1)},
+	{name: "add to a missing --file", args: []string{fileFlag, "log.md", addCmdName, addedKind, "c"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: open log.md:"},
+	{name: editCmdName, args: []string{editCmdName, addedKind, "2", "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1)},
+	{name: "edit from stdin", args: []string{editCmdName, addedKind, "1", "-"}, stdin: " A \n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1)},
+	{name: removeCmdName, args: []string{removeCmdName, addedKind, "1"}, file: base, wantFile: strings.Replace(base, "- a\n", "", 1)},
+	{name: releaseCmdName, args: []string{releaseCmdName, "v1.1.0"}, file: base, wantFile: strings.Replace(base, "## [Unreleased]\n", "## [Unreleased]\n\n## [v1.1.0] - 2026-12-24\n", 1)},
+	{name: yankCmdName, args: []string{yankCmdName, "1.0.0"}, file: base, wantFile: strings.Replace(base, "2026-01-02", "2026-01-02 [YANKED]", 1)},
+	{name: "yank a missing release", args: []string{yankCmdName, "2.0.0"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: there is no release \"2.0.0\""},
+	{name: initCmdName, args: []string{initCmdName}, wantFile: initFile},
+	{name: "init on an existing file", args: []string{initCmdName}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: CHANGELOG.md already exists"},
+	{name: "init on an existing empty file", args: []string{initCmdName}, empty: true, wantCode: 1, wantErr: "changelog: error: CHANGELOG.md already exists"},
+	{name: "init in a missing directory", args: []string{fileFlag, "missing/CHANGELOG.md", initCmdName}, wantCode: 1, wantErr: "changelog: error: open missing/CHANGELOG.md:"},
+	{name: "add with a bad kind", args: []string{addCmdName, "improved", "c"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: <kind> must be one of"},
+	{name: "add with a bad entry", args: []string{addCmdName, addedKind, "-"}, stdin: "- c", file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the entry must not start with a list marker"},
+	{name: "add with an empty stdin", args: []string{addCmdName, addedKind, "-"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the entry is empty"},
+	{name: "edit a missing entry", args: []string{editCmdName, addedKind, "3", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: no entry 3 under Added in Unreleased, it has 2"},
+	{name: "edit with a bad number", args: []string{editCmdName, addedKind, "one", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error:"},
+	{name: "remove a missing kind", args: []string{removeCmdName, fixedKind, "1"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: no Fixed in Unreleased"},
+	{name: "release an old version", args: []string{releaseCmdName, "v1.0.0"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: version 1.0.0 must be newer than the newest release 1.0.0"},
+	{name: "release with the wrong prefix", args: []string{releaseCmdName, "1.1.0"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: write the version as v1.1.0"},
+	{name: "a missing file", args: []string{removeCmdName, addedKind, "1"}, wantCode: 1, wantErr: openError},
+}
+
+func TestRun_leavesStdinUnread(t *testing.T) {
+	for _, tt := range []struct {
+		args             []string
+		wantCode         int
+		wantOut, wantErr string
+	}{
+		{args: []string{addCmdName, fixedKind, "-", helpFlag}, wantOut: "Usage: changelog add <kind> <entry>"},
+		{args: []string{addCmdName, "improved", "-"}, wantCode: 1, wantErr: "changelog: error: <kind> must be one of"},
+		{args: []string{editCmdName, addedKind, "1", "-", "extra"}, wantCode: 1, wantErr: "changelog: error: unexpected argument extra"},
+	} {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := run(tt.args, iotest.ErrReader(errors.New("stdin was read")), &stdout, &stderr, time.Now)
+			if code != tt.wantCode || !strings.HasPrefix(stdout.String(), tt.wantOut) || !strings.HasPrefix(stderr.String(), tt.wantErr) {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d, %q and %q", code, &stdout, &stderr, tt.wantCode, tt.wantOut, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestRun_write(t *testing.T) {
+	for _, tt := range writeCases {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			files := map[string]string{}
+			if tt.file != "" || tt.empty {
+				files[changelogFile] = tt.file
+			}
+			writeFiles(t, dir, files)
+			t.Chdir(dir)
+			now := func() time.Time { return time.Date(2026, time.December, 24, 10, 0, 0, 0, time.Local) }
+			var stdout, stderr bytes.Buffer
+			code := run(tt.args, strings.NewReader(tt.stdin), &stdout, &stderr, now)
+			got, err := os.ReadFile(changelogFile)
+			if (tt.wantFile != "" || tt.empty) && (err != nil || string(got) != tt.wantFile) {
+				t.Errorf("file = %q, %v, want %q", got, err, tt.wantFile)
+			}
+			if code != tt.wantCode || stdout.Len() != 0 || !strings.HasPrefix(stderr.String(), tt.wantErr) || (tt.wantErr == "" && stderr.Len() != 0) {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d and %q on stderr", code, &stdout, &stderr, tt.wantCode, tt.wantErr)
 			}
 		})
 	}

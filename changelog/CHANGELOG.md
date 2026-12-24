@@ -9,4 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - The `show` command prints the body of a section, Unreleased by default, with its entries numbered 1., 2., ... in every kind so that one can be named by number, or as written with `--raw` for release notes.
-- The `check` command reports where a changelog does not follow Keep a Changelog: the sections, their headings, versions, dates, order and entries, and the kinds of change. It exits 1 on findings.
+- The `check` command reports where a changelog does not follow Keep a Changelog: the sections, their headings, versions, dates, order and entries, and the kinds of change. A withdrawn release may be marked `[YANKED]` after its date. It exits 1 on findings.
+- The `init` command creates a changelog with a header and an empty Unreleased section, and refuses to touch an existing file.
+- The `add` command appends an entry as the last one of its kind under Unreleased, with the list marker of that kind, creating the kind in the canonical order and the Unreleased section when they are missing. `-` reads the entry from stdin, which avoids shell quoting of backticks.
+- The `edit` and `remove` commands change or delete an Unreleased entry by the number `show` prints; removing the last entry of a kind removes its heading too.
+- The `release` command turns Unreleased into a release dated today, keeping an empty Unreleased above it. It refuses a version that is not SemVer, not newer than the newest release or written with the wrong `v` prefix, and a changelog whose section below Unreleased has no valid release heading. The link definitions at the end of the file are not updated.
+- The `yank` command marks a release as withdrawn by adding `[YANKED]` after the date in its heading. It refuses a missing or already yanked release and a heading that is not a valid release heading.
