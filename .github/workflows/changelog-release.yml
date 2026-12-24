@@ -32,6 +32,16 @@ jobs:
             exit 1
           fi
 
+      # Claude Code updates the plugin only when its version changes.
+      - name: Require the plugin's version to match the tag
+        run: |
+          set -euo pipefail
+          want="changelog/v$(jq -er .version plugin/.claude-plugin/plugin.json)"
+          if [[ "$GITHUB_REF_NAME" != "$want" ]]; then
+            echo "refusing to release ${GITHUB_REF_NAME}: the plugin's version wants the tag ${want}" >&2
+            exit 1
+          fi
+
       # The tag is changelog/vX.Y.Z; changelog/CHANGELOG.md heads the section [vX.Y.Z].
       - name: Extract release notes
         run: |

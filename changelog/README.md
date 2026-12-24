@@ -83,6 +83,8 @@ Run these from the repository root:
 - `./changelog/scripts/doctor.sh` tells whether the tools the check and the contribution workflow need are installed; it installs none.
 - `./changelog/scripts/build.sh` builds `changelog/changelog`, the binary, to try it by hand.
 
+`plugin/` is the Claude Code plugin `changelog` of the marketplace `opinionated`, with the same skill as `install claude` writes. Its version in `plugin/.claude-plugin/plugin.json` is that of the tool: raise it in the pull request of a release, as Claude Code updates the plugin only when it changes. A release whose tag is not `changelog/v` and this version is refused.
+
 ## Changelog
 
 [CHANGELOG](CHANGELOG.md)
