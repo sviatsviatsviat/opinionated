@@ -67,7 +67,7 @@ changelog release v0.2.0
 
 `yank <version>` marks a release as withdrawn: it adds ` [YANKED]` after the date in its heading and changes nothing else. The version ignores case and a leading `v`. A missing or already yanked release and a heading that is not a valid release heading are errors. Unpublishing the release is not done for you.
 
-`install claude` installs the Claude Code plugin `changelog` for the project in the current directory, or updates it to the newest version; [Use with Claude Code](#use-with-claude-code) says what it does.
+`install claude` installs the Claude Code plugin `changelog` for the project in the current directory, of the same version as `changelog`, or moves an installed one to it; [Use with Claude Code](#use-with-claude-code) says what it does.
 
 `doctor` prints one line per check, `ok` or `FAIL` with the fix, and exits 1 when any check fails: the changelog (`--file`) passes `check`, `changelog` is on the `PATH`, and the Claude Code plugin is installed for the current directory, enabled and of the same version as `changelog`.
 
@@ -82,11 +82,11 @@ changelog install claude
 changelog doctor
 ```
 
-This adds the marketplace `opinionated`, which is this repository, and its plugin `changelog` to `.claude/settings.json`. Commit that file. Everyone else who works on the project runs `changelog install claude` once too, as the settings alone do not install the plugin. Restart Claude Code to load it.
+This adds the marketplace `opinionated`, which is this repository, and its plugin `changelog` to `.claude/settings.json`, at the release of your `changelog`. Commit that file. Everyone else who works on the project runs `changelog install claude` once too, as the settings alone do not install the plugin. Restart Claude Code to load it.
 
 The plugin's skill holds the instructions the agent follows: what gets an entry, how to write it, and which commands to run. While it uses the skill, until your next message, Claude Code runs `changelog` commands without asking for permission, so it may ask for permission to use the skill instead.
 
-Claude Code does not update the plugin by itself. Run `changelog install claude` again after an update of `changelog`; `doctor` tells when their versions differ.
+Claude Code does not update the plugin by itself. Run `changelog install claude` again after an update of `changelog` and commit the new release in `.claude/settings.json`; `doctor` tells when their versions differ. Someone with an older `changelog` updates it first, as `install claude` would move the project back.
 
 ## Development
 
