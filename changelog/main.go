@@ -1,4 +1,4 @@
-// Command changelog reads, checks and edits Keep a Changelog files.
+// Command changelog reads, searches, checks and edits Keep a Changelog files.
 package main
 
 import (
@@ -15,11 +15,12 @@ import (
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/initcmd"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/release"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/remove"
+	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/search"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/show"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/yank"
 )
 
-const description = `changelog — read, check and edit a Keep a Changelog file by meaning.
+const description = `changelog — read, search, check and edit a Keep a Changelog file by meaning.
 
 Exit codes:
 
@@ -32,6 +33,7 @@ type app struct {
 	File    changelogfile.File `help:"path of the changelog" default:"CHANGELOG.md"`
 	Init    initcmd.Cmd        `cmd:"" help:"create the changelog with an empty Unreleased section"`
 	Show    show.Cmd           `cmd:"" help:"print the body of a section"`
+	Search  search.Cmd         `cmd:"" help:"find entries by words"`
 	Check   check.Cmd          `cmd:"" help:"check the changelog format"`
 	Add     add.Cmd            `cmd:"" help:"add an entry under Unreleased"`
 	Edit    edit.Cmd           `cmd:"" help:"replace the text of an Unreleased entry"`
@@ -60,6 +62,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, now func() ti
 	}
 	a.Init.Deps = initcmd.Deps{Changelog: &a.File}
 	a.Show.Deps = show.Deps{Changelog: &a.File, Stdout: stdout}
+	a.Search.Deps = search.Deps{Changelog: &a.File, Stdout: stdout}
 	a.Check.Deps = check.Deps{Changelog: &a.File, Stdout: stdout, Fail: func() { failed = true }}
 	a.Add.Deps = add.Deps{ChangeEntry: changeEntry}
 	a.Edit.Deps = edit.Deps{ChangeEntry: changeEntry}

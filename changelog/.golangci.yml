@@ -93,21 +93,27 @@ linters:
             - "**/internal/core/**"
           allow:
             - bytes$
+            - errors$
             - fmt$
+            - math$
             - regexp$
             - slices$
             - strings$
             - testing$
             - time$
             - unicode$
+            - unicode/utf8$
             - github.com/sviatsviatsviat/opinionated/changelog/internal/core
             - github.com/Masterminds/semver/v3
+            - github.com/hbollon/go-edlib
+            - github.com/kljensen/snowball
             - github.com/yuin/goldmark/v2
         commands:
           list-mode: strict
           files:
             - "**/internal/commands/**"
           allow:
+            - errors$
             - fmt$
             - io$
             - strings$
