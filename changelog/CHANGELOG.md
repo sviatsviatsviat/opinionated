@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - The `version` command prints the version of `changelog`, and `help` explains a command, or without one gives an overview, as `--help` does. The overview now shows the typical use.
+- `show --kind` prints only one kind of a section, such as `changelog show --kind=added`.
 
 ## [v0.1.0] - 2026-12-24
 

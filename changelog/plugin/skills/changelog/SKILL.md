@@ -26,6 +26,7 @@ Anything a user of the project can observe, new or changed: a command, option, o
 First look for an entry to extend instead of adding a second one:
 
     changelog show                 # Unreleased, entries numbered 1., 2., ... in each kind
+    changelog show --kind=added    # only one kind
     changelog search dead links    # Unreleased and all releases; matches words and typos, not meaning
     changelog show v1.2.0 --raw    # another release, as written
 
