@@ -1,8 +1,8 @@
 # changelog
 
-A small CLI to read and check a [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) file by meaning, for coding agents: the Go module `github.com/sviatsviatsviat/opinionated/changelog`, released under the tags `changelog/vX.Y.Z`.
+A small CLI to read, check and edit a [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) file by meaning, for coding agents: the Go module `github.com/sviatsviatsviat/opinionated/changelog`, released under the tags `changelog/vX.Y.Z`.
 
-Agents get a changelog wrong in small ways: an entry under a released version, a second `### Added`, a heading that is not `## [X.Y.Z] - YYYY-MM-DD`. `changelog` reads the sections, kinds and entries as Markdown defines them, so headings in code fences and comments are not mistaken for structure, and tells what is wrong.
+Agents get a changelog wrong in small ways: an entry under a released version, a second `### Added`, a heading that is not `## [X.Y.Z] - YYYY-MM-DD`. `changelog` reads the sections, kinds and entries as Markdown defines them, so headings in code fences and comments are not mistaken for structure, tells what is wrong and writes the edit from what it means, splicing bytes in so that the rest of the file stays as it was.
 
 ## Install
 
@@ -12,7 +12,7 @@ go install github.com/sviatsviatsviat/opinionated/changelog@latest
 
 ## Commands
 
-`--file` sets the changelog's path before any command; it defaults to `CHANGELOG.md` in the current directory. Any error, invalid usage included, prints `changelog: error: ...` to stderr and exits 1.
+`--file` sets the changelog's path before any command; it defaults to `CHANGELOG.md` in the current directory. Any error, invalid usage included, prints `changelog: error: ...` to stderr and exits 1; invalid usage or an impossible edit leaves the file as it was. The commands that write print nothing on success.
 
 `show [<version>]` prints the body of a section, Unreleased by default, without its heading and trailing link definitions. Each entry's list marker is replaced with its number, `1.`, `2.`, restarting in every kind, so that an entry can be named by number; nothing else changes. `--raw` prints the body as written, for release notes. An empty section prints nothing and an absent one is an error. The version ignores case and a leading `v`.
 
@@ -24,9 +24,29 @@ changelog show v0.1.0 --raw
 `check` prints each problem as `CHANGELOG.md:<line>: <problem>` and exits 1 when there is any; it prints nothing when the file is right. It reports:
 
 - a first section that is not `## [Unreleased]`;
-- a section heading that is not `## [X.Y.Z] - YYYY-MM-DD` with a SemVer version and a real date, or that does not use the `v` prefix the oldest release uses;
+- a section heading that is not `## [X.Y.Z] - YYYY-MM-DD` with a SemVer version and a real date, followed by ` [YANKED]` when the release was withdrawn, or that does not use the `v` prefix the oldest release uses;
 - a release without entries, or not older than the release above it;
 - a `###` heading that is not one of Added, Changed, Deprecated, Removed, Fixed and Security, or that repeats in a section.
+
+`init` creates the changelog with a header and an empty `## [Unreleased]`; an existing file is an error.
+
+`add <kind> <entry>` appends the entry as the last one of its kind under Unreleased, with the list marker of the kind's last entry. The kind is `added`, `changed`, `deprecated`, `removed`, `fixed` or `security`. A missing kind is created in this order, and a missing Unreleased before the first section. The entry is trimmed and must be one line that does not start with a list marker or consist only of `-` or `*`; `-` reads it from stdin, which avoids shell quoting of backticks and lets an entry begin with a dash; as an argument, such an entry needs `--` before it.
+
+```sh
+changelog add fixed - <<'ENTRY'
+`check` no longer fails on a file without a final newline.
+ENTRY
+```
+
+`edit <kind> <n> <entry>` replaces the text of entry `n` of the kind under Unreleased, its continuation lines and nested content included; `n` is the number `show` prints, and the marker stays. `remove <kind> <n>` removes it, and the kind's heading with the last entry unless other content is under it. Both work on Unreleased only.
+
+`release <version>` inserts `## [<version>] - <today>` under the Unreleased heading, so the entries become that release and an empty Unreleased stays above it. The version must be SemVer, written with the `v` prefix the oldest release has or lacks, and newer than the newest release. Unreleased must have entries, and the section below it a valid release heading. The link definitions at the end of the file are not updated.
+
+```sh
+changelog release v0.2.0
+```
+
+`yank <version>` marks a release as withdrawn: it adds ` [YANKED]` after the date in its heading and changes nothing else. The version ignores case and a leading `v`. A missing or already yanked release and a heading that is not a valid release heading are errors. Unpublishing the release is not done for you.
 
 ## Development
 

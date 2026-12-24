@@ -78,6 +78,19 @@ var checkCases = []struct {
 		source: lines(unreleasedHeading, "## [1.0.0] - 2026-01-02", "", "- First release."),
 	},
 	{
+		name:   "a yanked release is a release like any other",
+		source: lines(unreleasedHeading, "## [1.1.0] - 2026-01-03 [YANKED]", "### Added", "- a", "## [1.2.0] - 2026-01-02 [YANKED]"),
+		want: []Finding{
+			{Line: 5, Message: "release 1.2.0 has no entries"},
+			{Line: 5, Message: "release 1.2.0 must be older than 1.1.0 above it"},
+		},
+	},
+	{
+		name:   "only [YANKED] may follow the date",
+		source: lines(unreleasedHeading, "## [1.0.0] - 2026-01-02 [BROKEN]", "### Added", "- a"),
+		want:   []Finding{{Line: 2, Message: `"## [1.0.0] - 2026-01-02 [BROKEN]" must be "## [X.Y.Z] - YYYY-MM-DD"`}},
+	},
+	{
 		name:   "a heading without brackets keeps its v prefix",
 		source: lines(unreleasedHeading, "## v1.2.0 - 2026-01-03", "### Added", "- a"),
 		want:   []Finding{{Line: 2, Message: `"## v1.2.0 - 2026-01-03" must be "## [vX.Y.Z] - YYYY-MM-DD"`}},

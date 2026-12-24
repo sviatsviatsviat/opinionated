@@ -64,8 +64,8 @@ var parseCases = []struct {
 		want:   []string{"Unreleased|[Unreleased]|1 Added@3[1=- a;2=- b]"},
 	},
 	{
-		name:   "no final newline",
-		source: "## [Unreleased]\n\n### Added\n\n- a",
+		name:   noFinalNewline,
+		source: oneAddedBare,
 		want:   []string{oneAdded},
 	},
 	{

@@ -20,13 +20,14 @@ const unreleased = "[Unreleased]"
 
 var kindNames = []string{"Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"}
 
-var releaseHeading = regexp.MustCompile(`^\[(v?)([^\]]+)\] - (\d{4}-\d{2}-\d{2})$`)
+var releaseHeading = regexp.MustCompile(`^\[(v?)([^\]]+)\] - (\d{4}-\d{2}-\d{2})( \[YANKED\])?$`)
 
 var versionStart = regexp.MustCompile(`^\[?(v?)\d+\.\d`)
 
 type release struct {
 	version *semver.Version
 	prefix  string
+	yanked  bool
 }
 
 // Check reports where the sections do not follow Keep a Changelog, in the order of the file.
@@ -100,5 +101,5 @@ func parseRelease(s Section) (release, bool) {
 	if _, err := time.Parse(time.DateOnly, m[3]); err != nil {
 		return release{}, false
 	}
-	return release{version: version, prefix: m[1]}, true
+	return release{version: version, prefix: m[1], yanked: m[4] != ""}, true
 }

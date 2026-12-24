@@ -16,7 +16,7 @@ func TestSection(t *testing.T) {
 		},
 		{
 			name:   "an empty section",
-			source: "## [Unreleased]\n\n## [1.0.0] - 2026-01-02\n",
+			source: emptyAboveRelease,
 		},
 		{
 			name:   "no final newline, trailing link definitions and a comment",

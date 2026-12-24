@@ -8,12 +8,13 @@ import (
 
 // Section is an h2 heading and what follows it up to the next h1 or h2 or the end, less the link definitions that end it.
 type Section struct {
-	Label string
-	Title string
-	Line  int
-	Kinds []Kind
-	start int
-	end   int
+	Label     string
+	Title     string
+	Line      int
+	Kinds     []Kind
+	headStart int
+	start     int
+	end       int
 
 	hasEntries bool
 }
