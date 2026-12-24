@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "opinionated": {
+      "source": {
+        "source": "github",
+        "repo": "sviatsviatsviat/opinionated"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "changelog@opinionated": true
+  }
+}

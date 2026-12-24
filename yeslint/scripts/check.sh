@@ -8,5 +8,6 @@ pnpm run knip
 pnpm run jscpd
 pnpm run format:check
 pnpm run test
-wat check versions.node changelog.format
+wat check versions.node
+changelog check npm
 (cd .. && wat check)

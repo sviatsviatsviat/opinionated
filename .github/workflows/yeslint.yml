@@ -44,5 +44,12 @@ jobs:
           bash ../.github/scripts/install-wat.sh
           printf '%s\n' "$WAT_INSTALL_DIR" >> "$GITHUB_PATH"
 
+      - name: Install changelog
+        env:
+          CHANGELOG_INSTALL_DIR: ${{ runner.temp }}/changelog-bin
+        run: |
+          bash ../.github/scripts/install-changelog.sh
+          printf '%s\n' "$CHANGELOG_INSTALL_DIR" >> "$GITHUB_PATH"
+
       - name: Check
         run: ./scripts/check.sh

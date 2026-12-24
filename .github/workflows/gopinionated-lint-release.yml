@@ -28,13 +28,20 @@ jobs:
             exit 1
           fi
 
+      - name: Install changelog
+        env:
+          CHANGELOG_INSTALL_DIR: ${{ runner.temp }}/changelog-bin
+        run: |
+          bash .github/scripts/install-changelog.sh
+          printf '%s\n' "$CHANGELOG_INSTALL_DIR" >> "$GITHUB_PATH"
+
       # The tag is gopinionated-lint/vX.Y.Z; gopinionated-lint/CHANGELOG.md heads the section [vX.Y.Z].
       - name: Extract release notes
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
           mkdir -p dist
-          bash .github/scripts/changelog-section.sh "${tag#gopinionated-lint/}" gopinionated-lint/CHANGELOG.md > dist/notes.md
+          changelog --file gopinionated-lint/CHANGELOG.md show "${tag#gopinionated-lint/}" --raw > dist/notes.md
           if ! grep -q '[^[:space:]]' dist/notes.md; then
             echo "empty changelog section for ${tag}" >&2
             exit 1

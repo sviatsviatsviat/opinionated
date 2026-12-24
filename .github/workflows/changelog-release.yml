@@ -42,23 +42,23 @@ jobs:
             exit 1
           fi
 
+      - name: Setup Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: changelog/go.mod
+          cache-dependency-path: changelog/go.sum
+
       # The tag is changelog/vX.Y.Z; changelog/CHANGELOG.md heads the section [vX.Y.Z].
       - name: Extract release notes
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
           mkdir -p dist
-          bash ../.github/scripts/changelog-section.sh "${tag#changelog/}" CHANGELOG.md > dist/notes.md
+          go run . show "${tag#changelog/}" --raw > dist/notes.md
           if ! grep -q '[^[:space:]]' dist/notes.md; then
             echo "empty changelog section for ${tag}" >&2
             exit 1
           fi
-
-      - name: Setup Go
-        uses: actions/setup-go@v7.1.0
-        with:
-          go-version-file: changelog/go.mod
-          cache-dependency-path: changelog/go.sum
 
       # The licenses of what the binary contains travel with it.
       - name: Collect third-party licenses
