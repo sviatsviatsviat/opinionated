@@ -257,7 +257,7 @@ var doctorCases = []struct {
 	{name: "a changelog with problems", files: map[string]string{changelogFile: "## [1.0.0]\n", claude.SkillPath: skill}, wantCode: 1, wantLines: []string{
 		"FAIL  CHANGELOG.md does not pass check; list the problems with the check command", okPath, okSkill}},
 	{name: "not on PATH", files: map[string]string{changelogFile: clean, claude.SkillPath: skill}, missing: true, wantCode: 1, wantLines: []string{
-		okChangelog, "FAIL  changelog is not on PATH; install it with: go install github.com/sviatsviatsviat/opinionated/changelog@latest", okSkill}},
+		okChangelog, "FAIL  changelog is not on PATH; install it as https://github.com/sviatsviatsviat/opinionated/blob/main/changelog/README.md#install says", okSkill}},
 	{name: "no skill", files: map[string]string{changelogFile: clean}, wantCode: 1, wantLines: []string{
 		okChangelog, okPath, "FAIL  the skill cannot be read ("}},
 	{name: "another skill", files: map[string]string{changelogFile: clean, claude.SkillPath: other}, wantCode: 1, wantLines: []string{

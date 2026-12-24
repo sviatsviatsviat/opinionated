@@ -10,7 +10,7 @@ import (
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/core"
 )
 
-const installModule = "github.com/sviatsviatsviat/opinionated/changelog@latest"
+const installGuide = "https://github.com/sviatsviatsviat/opinionated/blob/main/changelog/README.md#install"
 
 // Cmd checks the setup.
 type Cmd struct {
@@ -59,7 +59,7 @@ func (c Cmd) checkChangelog() (string, string) {
 func (c Cmd) checkPath() (string, string) {
 	path, err := c.LookPath("changelog")
 	if err != nil {
-		return "", fmt.Sprintf("changelog is not on PATH; install it with: go install %s", installModule)
+		return "", fmt.Sprintf("changelog is not on PATH; install it as %s says", installGuide)
 	}
 	return fmt.Sprintf("changelog is on PATH (%s)", path), ""
 }
