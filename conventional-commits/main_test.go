@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -85,5 +87,26 @@ func TestUsageError(t *testing.T) {
 	_, stderr, code := runWith("", "frobnicate")
 	if code != 1 || !strings.HasPrefix(stderr, "conventional-commits: error: ") {
 		t.Fatalf("stderr = %q, exit %d, want a conventional-commits: error: and exit 1", stderr, code)
+	}
+}
+
+// The skill lists the types for the agent that writes the message, so it must
+// list the ones check accepts, which check names when it refuses a type.
+func TestSkill_listsTheAcceptedTypes(t *testing.T) {
+	stdout, _, _ := runWith("feature: add a rule", checkCmd)
+	accepted := regexp.MustCompile(`"(\w+)"`).FindAllStringSubmatch(strings.SplitN(stdout, " not ", 2)[0], -1)
+	skill, err := os.ReadFile("plugin/skills/conventional-commits/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile("(?m)^- Types: .*$").FindString(string(skill))
+	listed := regexp.MustCompile("`(\\w+)`").FindAllStringSubmatch(line, -1)
+	if len(accepted) == 0 || len(listed) != len(accepted) {
+		t.Fatalf("the skill lists %d types in %q, check accepts %d in %q", len(listed), line, len(accepted), stdout)
+	}
+	for i, m := range accepted {
+		if listed[i][1] != m[1] {
+			t.Errorf("type %d is %q in the skill, %q in check", i, listed[i][1], m[1])
+		}
 	}
 }
