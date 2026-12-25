@@ -10,20 +10,27 @@ import (
 
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/check"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/helpcmd"
+	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/list"
+	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/newcmd"
+	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/show"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/version"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/core"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/git"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/manifest"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/recorddir"
+	"github.com/sviatsviatsviat/opinionated/adr/internal/template"
 )
 
-const description = `adr — check the architecture decision records of a project.
+const description = `adr — write, read and check the architecture decision records of a project.
 
 Typical use:
 
-	adr check                 print each problem of the records
-	adr check --dir=docs/adr  the same, for records kept elsewhere
-	adr check git origin/main also warn of the records the branch changed
+	adr new "Store sessions in files"  create the next record from the template
+	adr list                           list the records
+	adr show 2                         print what was decided in ADR-0002
+	adr check                          print each problem of the records
+	adr check --dir=docs/adr           the same, for records kept elsewhere
+	adr check git origin/main          also warn of the records the branch changed
 
 Exit codes:
 
@@ -35,6 +42,9 @@ var pluginManifest []byte
 
 type app struct {
 	Dir     recorddir.Dir `help:"directory of the records" default:"docs/decisions"`
+	New     newcmd.Cmd    `cmd:"" help:"create the next record from the template"`
+	List    list.Cmd      `cmd:"" help:"list the records"`
+	Show    show.Cmd      `cmd:"" help:"print a record"`
 	Check   check.Cmd     `cmd:"" help:"check the records"`
 	Version version.Cmd   `cmd:"" help:"print the version of adr"`
 	Help    helpcmd.Cmd   `cmd:"" help:"explain a command"`
@@ -52,14 +62,16 @@ func main() {
 func run(args []string, env environment) int {
 	a := &app{}
 	helped, failed := false, false
-	checkDeps := check.Deps{Read: func() ([]core.File, error) {
+	read := func() ([]core.File, error) {
 		entries, err := a.Dir.Read()
 		files := make([]core.File, len(entries))
 		for i, e := range entries {
 			files[i] = core.File{Name: e.Name, Regular: e.Regular, Data: e.Data}
 		}
 		return files, err
-	}, Path: func(name string) string { return a.Dir.Path(name) }, Stdout: env.stdout, Stderr: env.stderr,
+	}
+	path := func(name string) string { return a.Dir.Path(name) }
+	a.Check.Deps = check.Deps{Read: read, Path: path, Stdout: env.stdout, Stderr: env.stderr,
 		Changed: func(base string) ([]core.Change, error) {
 			changes, err := git.Changes(string(a.Dir), base)
 			result := make([]core.Change, len(changes))
@@ -68,7 +80,9 @@ func run(args []string, env environment) int {
 			}
 			return result, err
 		}, Fail: func() { failed = true }}
-	a.Check.Deps = checkDeps
+	a.New.Deps = newcmd.Deps{Read: read, Path: path, Create: func(name string, data []byte) error { return a.Dir.Create(name, data) }, Template: template.Text, Stdout: env.stdout}
+	a.List.Deps = list.Deps{Read: read, Path: path, Stdout: env.stdout}
+	a.Show.Deps = show.Deps{Read: read, Stdout: env.stdout}
 	a.Version.Deps = version.Deps{Stdout: env.stdout, Version: func() (string, error) { return manifest.Version(pluginManifest) }}
 	parser := kong.Must(a,
 		kong.Name("adr"),

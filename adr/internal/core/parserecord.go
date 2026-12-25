@@ -73,6 +73,7 @@ func readTitle(r *Record, blocks []block) int {
 		}
 		if h, ok := b.node.(*ast.Heading); ok && h.Level == 1 && titleLine.MatchString(rawLine(r.source, b.start)) {
 			r.Title = collapsed(headingText(r.source, b.start))
+			r.titleStart, r.titleEnd = b.start, b.end
 			return i
 		}
 		return -1
@@ -126,28 +127,6 @@ func numberOf(digits string) int {
 		n = n*10 + int(d-'0')
 	}
 	return n
-}
-
-func readSections(r *Record, headings []heading) {
-	// Of a name that repeats, the first heading counts.
-	for _, def := range requiredSections {
-		if i := slices.IndexFunc(headings, func(h heading) bool { return h.raw == "## "+def.heading }); i >= 0 {
-			r.Sections = append(r.Sections, sectionAt(r, def, headings, i))
-		}
-	}
-	slices.SortFunc(r.Sections, func(a, b Section) int { return a.Start - b.Start })
-}
-
-func sectionAt(r *Record, def sectionDef, headings []heading, i int) Section {
-	h := headings[i]
-	end := len(r.source)
-	for _, next := range headings[i+1:] {
-		if next.level <= def.level {
-			end = next.start
-			break
-		}
-	}
-	return Section{Name: def.name, Line: h.line, Start: h.start, End: trimmedEnd(r.source, end)}
 }
 
 func readArguments(r *Record, headings []heading) {
