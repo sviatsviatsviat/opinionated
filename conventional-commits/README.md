@@ -59,13 +59,13 @@ claude plugin marketplace add sviatsviatsviat/opinionated@marketplace/v3 --scope
 claude plugin install conventional-commits@opinionated --scope=project
 ```
 
-Skip the first command when the project already uses `marketplace/v3` or a newer one, for example for `changelog` or `adr`: it replaces the pin of the marketplace in `.claude/settings.json`, an older pin as well as a newer one. Commit that file; everyone else who works on the project runs the second command once too, as the settings alone do not install the plugin. Restart Claude Code to load it. The skill runs no command, so it needs no permission for the tool: the `commit-msg` hook runs the check.
+Everyone who works on the project runs both commands once, as the pin in `.claude/settings.json` neither adds the marketplace to a machine nor installs the plugin. If the project already pins `marketplace/v3` or a newer one, for example for `changelog` or `adr`, write its own pin in the first command, which otherwise replaces it, an older pin as well as a newer one. Commit that file and restart Claude Code to load the plugin. After an update of the tool, run the first command with the new marketplace version, then `claude plugin update conventional-commits@opinionated --scope=project`, and commit the settings; `plugin install` alone does not update. A project that has `changelog` updates it to 0.4.0 or later first: 0.3.0 and earlier overwrite the pin with a marketplace without this plugin. The skill runs no command, so it needs no permission for the tool: the `commit-msg` hook runs the check.
 
 ## Development
 
 Run these from the repository root:
 
-- `./conventional-commits/scripts/check.sh` is the full check: tests, vet, lint with the `gopinionated-lint` plugins, `deadcode`, `deadexport`, `cohesion` and `jscpd`, and `changelog check` on the changelog. It prints nothing on success, except the `commentchurn` warnings, which do not fail it. It needs `origin/main`.
+- `./conventional-commits/scripts/check.sh` is the full check: tests, those of `install.sh` included, vet, lint with the `gopinionated-lint` plugins, `deadcode`, `deadexport`, `cohesion` and `jscpd`, and `changelog check` on the changelog. It prints nothing on success, except the `commentchurn` warnings, which do not fail it. It needs `origin/main`.
 - `./conventional-commits/scripts/doctor.sh` tells whether the tools the check and the contribution workflow need are installed; it installs none.
 - `./conventional-commits/scripts/build.sh` builds `conventional-commits/conventional-commits`, the binary, to try it by hand.
 

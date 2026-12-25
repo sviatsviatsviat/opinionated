@@ -73,7 +73,7 @@ func TestCheck_scopesUsageErrors(t *testing.T) {
 
 func TestVersionAndHelp(t *testing.T) {
 	stdout, _, code := runWith("", "version")
-	if code != 0 || !strings.HasPrefix(stdout, "v") {
+	if want := fmt.Sprintf("v%s\n", ownVersion(t)); code != 0 || stdout != want {
 		t.Fatalf("version printed %q, exit %d", stdout, code)
 	}
 	stdout, _, code = runWith("", "help", checkCmd)
@@ -114,10 +114,7 @@ func TestSkill_listsTheAcceptedTypes(t *testing.T) {
 	}
 }
 
-const (
-	marketplace = "../.claude-plugin/marketplace.json"
-	unreleased  = "0.0.0"
-)
+const marketplace = "../.claude-plugin/marketplace.json"
 
 func pluginCommands(text string) []string {
 	return regexp.MustCompile(`(?m)^\s*claude plugin .*$`).FindAllString(text, -1)
@@ -159,8 +156,6 @@ func ownVersion(t *testing.T) string {
 }
 
 func marketplaceProblems(source, pluginVersion string) []string {
-	// Until the release the plugin is at 0.0.0 and the marketplace lists no
-	// conventional-commits, as it must not name a tag that does not exist.
 	var parsed struct {
 		Metadata struct{ Version string }
 		Plugins  []struct {
@@ -184,10 +179,7 @@ func marketplaceProblems(source, pluginVersion string) []string {
 		}
 		return problems
 	}
-	if pluginVersion != unreleased {
-		return []string{fmt.Sprintf("the plugin is at %s, so the marketplace must list it at conventional-commits/v%[1]s", pluginVersion)}
-	}
-	return nil
+	return []string{fmt.Sprintf("the plugin is at %s, so the marketplace must list it at conventional-commits/v%[1]s", pluginVersion)}
 }
 
 func TestMarketplace_agreesWithThePlugin(t *testing.T) {
@@ -213,13 +205,12 @@ func TestMarketplaceProblems(t *testing.T) {
 		name, marketplace, pluginVersion string
 		want                             int
 	}{
-		{name: "before the release", marketplace: file("1", other), pluginVersion: unreleased},
 		{name: "after the release", marketplace: file(strconv.Itoa(requiredMarketplace), other, entry("conventional-commits/v0.1.0")), pluginVersion: released},
 		{name: "a newer marketplace", marketplace: file(strconv.Itoa(requiredMarketplace+1), other, entry("conventional-commits/v0.1.0")), pluginVersion: released},
 		{name: "released with an older marketplace", marketplace: file(strconv.Itoa(requiredMarketplace-1), other, entry("conventional-commits/v0.1.0")), pluginVersion: released, want: 1},
 		{name: "an entry at another tag", marketplace: file(strconv.Itoa(requiredMarketplace), entry("conventional-commits/v0.0.9")), pluginVersion: released, want: 1},
 		{name: "a released plugin without an entry", marketplace: file(strconv.Itoa(requiredMarketplace), other), pluginVersion: released, want: 1},
-		{name: "not JSON", marketplace: "{", pluginVersion: unreleased, want: 1},
+		{name: "not JSON", marketplace: "{", pluginVersion: released, want: 1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := marketplaceProblems(tt.marketplace, tt.pluginVersion); len(got) != tt.want {

@@ -44,7 +44,7 @@ func splitScopes(values []string) ([]string, error) {
 	for _, value := range values {
 		scopes = append(scopes, strings.Split(value, ",")...)
 	}
-	if values != nil && slices.Contains(scopes, "") {
+	if slices.Contains(scopes, "") {
 		return nil, errors.New("--scopes needs at least one name and no empty names")
 	}
 	return scopes, nil
