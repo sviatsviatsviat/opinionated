@@ -58,3 +58,46 @@ func TestEdit_errors(t *testing.T) {
 		})
 	}
 }
+
+const oneLineError = "the entry must be one line"
+
+func TestReplace(t *testing.T) {
+	const source = "## [Unreleased]\n\n### Added\n\n* a `x` b\n* c\n\n### Fixed\n\n- f\n"
+	tests := []struct{ name, old, with, want string }{
+		{name: "a part is replaced and the marker stays", old: "`x`", with: "`y`", want: "## [Unreleased]\n\n### Added\n\n* a `y` b\n* c\n\n### Fixed\n\n- f\n"},
+		{name: "an empty with deletes the text", old: " `x`", with: "", want: "## [Unreleased]\n\n### Added\n\n* a b\n* c\n\n### Fixed\n\n- f\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Replace([]byte(source), kindAdded, 1, tt.old, tt.with)
+			if err != nil || string(got) != tt.want {
+				t.Fatalf("Replace = %q, %v, want %q", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestReplace_errors(t *testing.T) {
+	const source = "## [Unreleased]\n\n### Added\n\n- a b a\n- c\n  more\n"
+	tests := []struct {
+		name, kind, old, with, want string
+		n                           int
+	}{
+		{name: "a missing text", kind: kindAdded, n: 1, old: "z", want: `the text to replace "z" was found 0 times in entry 1 under Added, want exactly once`},
+		{name: "a text that occurs twice", kind: kindAdded, n: 1, old: "a", want: `the text to replace "a" was found 2 times in entry 1 under Added, want exactly once`},
+		{name: "an empty text", kind: kindAdded, n: 1, old: "", want: "the text to replace is empty"},
+		{name: "the whole entry deleted", kind: kindAdded, n: 1, old: "a b a", want: "the entry is empty"},
+		{name: "a list marker", kind: kindAdded, n: 1, old: "a b", with: "- x", want: markerError},
+		{name: "a line break", kind: kindAdded, n: 1, old: "b", with: "x\ny", want: oneLineError},
+		{name: "a continuation line stays a second line", kind: kindAdded, n: 2, old: "c", with: "d", want: oneLineError},
+		{name: "a missing entry", kind: kindAdded, n: 3, old: "a", want: "no entry 3 under Added in Unreleased, it has 2"},
+		{name: "a missing kind", kind: kindFixed, n: 1, old: "a", want: "no Fixed in Unreleased"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := Replace([]byte(source), tt.kind, tt.n, tt.old, tt.with); err == nil || err.Error() != tt.want {
+				t.Fatalf("Replace = %q, %v, want error %q", got, err, tt.want)
+			}
+		})
+	}
+}

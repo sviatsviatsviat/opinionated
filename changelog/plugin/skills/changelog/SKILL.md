@@ -38,7 +38,10 @@ Then change Unreleased. `-` reads the entry from stdin, which avoids shell quoti
     changelog edit added 2 - <<'ENTRY'
     The `search` command also finds entries by typo.
     ENTRY
+    changelog edit added 2 --replace 'old words' --with 'new words'
     changelog remove added 2
+
+To revise an entry, prefer `--replace ... --with ...` to sending all of it again: the old text must occur exactly once in the entry, as `show --raw` prints it, or nothing changes and the error says how often it was found. An empty `--with` deletes the text. `-` for `--replace`, `--with` or the entry reads it from stdin, for text with backticks; only one of them can. Send the whole entry only when most of it changes.
 
 Entry numbers are the ones `show` prints and shift after `remove`; run `show` again before the next edit. Then run `changelog check`; it prints nothing when the file is right. Fix a problem it reports by editing the file by hand, then run it again. For an npm package run `changelog check npm` instead: it also reports a version in `package.json` that is not the newest release, which you fix in `package.json`. `changelog init` creates a changelog that does not exist yet.
 
