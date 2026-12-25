@@ -63,6 +63,7 @@ run_quietly go run "$opinionated_commands/deadexport@$opinionated_version" .
 run_quietly go run "$opinionated_commands/cohesion@$opinionated_version" -min-helpers 2 -min-lines 40 .
 run_quietly pnpm dlx jscpd@5.4.3 --config .jscpd.json .
 run_quietly ./scripts/build.sh
+run_quietly ./scripts/test-install.sh
 run_quietly changelog check
 # commentchurn prints paths from the repository root, where GitHub resolves its
 # annotations, so it runs on the parent. Not run_quietly, which would discard the

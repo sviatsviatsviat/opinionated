@@ -5,11 +5,16 @@ import (
 	_ "embed"
 	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 
 	"github.com/alecthomas/kong"
 
+	"github.com/sviatsviatsviat/opinionated/adr/internal/agents/claude"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/check"
+	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/doctor"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/helpcmd"
+	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/install"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/list"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/newcmd"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/search"
@@ -42,6 +47,8 @@ Exit codes:
 //go:embed plugin/.claude-plugin/plugin.json
 var pluginManifest []byte
 
+const requiredMarketplace = 2
+
 type app struct {
 	Dir     recorddir.Dir `help:"directory of the records" default:"docs/decisions"`
 	New     newcmd.Cmd    `cmd:"" help:"create the next record from the template"`
@@ -49,17 +56,23 @@ type app struct {
 	Show    show.Cmd      `cmd:"" help:"print a record"`
 	Search  search.Cmd    `cmd:"" help:"find sections of records by words"`
 	Check   check.Cmd     `cmd:"" help:"check the records"`
+	Install install.Cmd   `cmd:"" help:"install the plugin that teaches a coding agent to use adr"`
+	Doctor  doctor.Cmd    `cmd:"" help:"check the records, the binary on PATH and the plugin"`
 	Version version.Cmd   `cmd:"" help:"print the version of adr"`
 	Help    helpcmd.Cmd   `cmd:"" help:"explain a command"`
 }
 
 type environment struct {
-	stdout io.Writer
-	stderr io.Writer
+	stdout       io.Writer
+	stderr       io.Writer
+	lookPath     func(command string) (string, error)
+	claude       func(command *exec.Cmd) ([]byte, error)
+	readSettings func() ([]byte, error)
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], environment{stdout: os.Stdout, stderr: os.Stderr}))
+	env := environment{stdout: os.Stdout, stderr: os.Stderr, lookPath: exec.LookPath, claude: claude.Run, readSettings: func() ([]byte, error) { return os.ReadFile(filepath.Join(".claude", "settings.json")) }}
+	os.Exit(run(os.Args[1:], env))
 }
 
 func run(args []string, env environment) int {
@@ -87,7 +100,11 @@ func run(args []string, env environment) int {
 	a.List.Deps = list.Deps{Read: read, Path: path, Stdout: env.stdout}
 	a.Show.Deps = show.Deps{Read: read, Stdout: env.stdout}
 	a.Search.Deps = search.Deps{Read: read, Stdout: env.stdout}
-	a.Version.Deps = version.Deps{Stdout: env.stdout, Version: func() (string, error) { return manifest.Version(pluginManifest) }}
+	ownVersion := func() (string, error) { return manifest.Version(pluginManifest) }
+	plugin := claude.Plugin{Run: env.claude, Version: ownVersion, Marketplace: requiredMarketplace, IsOlder: core.IsOlder, ReadSettings: env.readSettings}
+	a.Install.Claude.Deps = install.Deps{Install: plugin.Install}
+	a.Doctor.Deps = doctor.Deps{Read: read, Path: path, Stdout: env.stdout, LookPath: env.lookPath, CheckPlugin: plugin.Check, Fail: func() { failed = true }}
+	a.Version.Deps = version.Deps{Stdout: env.stdout, Version: ownVersion}
 	parser := kong.Must(a,
 		kong.Name("adr"),
 		kong.Description(description),
