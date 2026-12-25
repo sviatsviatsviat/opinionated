@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [v0.3.0] - 2026-12-25
+
 ### Added
 
 - `add` and `edit` print a warning to stderr when the entry they leave is longer than 400 characters, advising to split it into entries that each say one change or one step the user must take, and still write it and exit 0. The limit is fixed. The skill says to give each step of a migration its own entry.
@@ -19,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - **Breaking:** `show` marks each entry with its hash and a colon, as `kbtqs:`, where it numbered them `1.`, and `search` prints `<section> <kind> <hash>: <text>` where it printed the number. A script that reads these numbers must read hashes.
 - **Breaking:** `add`, `edit` and `remove` print the entry on stdout, as `added kbtqs: <text>`, `edited kbtqs -> added xmwpa: <text>` and `removed added xmwpa: <text>`, on one line cut to 72 characters with `…`. An edit changes the hash, so `edit` shows the new one. These commands printed nothing before: a script that expects empty output must change.
 - **Breaking:** `check` reports an entry under Unreleased that repeats an earlier entry of its kind, as `entry kbtqs under Added has the hash of an earlier entry, ...`, so a file with such a repeat now fails. Neither entry can be named by `edit` and `remove`: remove the repeat by hand. Releases are not checked.
+- **Breaking:** the plugin's skill of v0.2.1 teaches `edit added 2`, which `changelog` now rejects, so in each project that has the plugin run `changelog install claude` to install the skill of this version, which teaches hashes. `doctor` reports the older plugin and names this command.
 
 ### Fixed
 
