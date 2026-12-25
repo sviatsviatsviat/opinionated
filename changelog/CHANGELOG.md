@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- `install claude` fails with exit 1, before it runs any `claude` command, when the source of the marketplace `opinionated` in `.claude/settings.json` starts with `-`, as `claude` could read it as an option. It added such a source as it was.
+
 ## [v0.4.0] - 2026-12-25
 
 ### Changed
