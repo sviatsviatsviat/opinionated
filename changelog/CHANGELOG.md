@@ -8,7 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
-- `edit <kind> <n> --replace <old> --with <new>` replaces a part of an Unreleased entry instead of all of it. The old text must occur exactly once in the entry, as written in the file, otherwise nothing changes and the error says how often it was found; an empty `--with` deletes it. `-` reads the entry, `--replace` or `--with` from stdin, for text with backticks, but only one of them.
+- `edit <kind> <n> --replace <old> --with <new>` replaces a part of an Unreleased entry instead of all of it. The old text must occur exactly once in the entry, as written in the file, otherwise nothing changes and the error says how often it was found, with the entry the number names; an empty `--with` deletes it. `-` reads the entry, `--replace` or `--with` from stdin, for text with backticks, but only one of them.
+
+### Changed
+
+- **Breaking:** every `edit` and `remove` requires `--expect <text>`, text the entry must contain, as written in the file. A number that shifted after an earlier removal used to change or remove another entry and exit 0; now the command fails, changes nothing and shows the entry the number names. Add `--expect` with a distinctive part of the entry to every such call, `edit --replace` included.
 
 ## [v0.2.1] - 2026-12-24
 

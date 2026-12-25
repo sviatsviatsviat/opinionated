@@ -83,8 +83,8 @@ func TestReplace_errors(t *testing.T) {
 		name, kind, old, with, want string
 		n                           int
 	}{
-		{name: "a missing text", kind: kindAdded, n: 1, old: "z", want: `the text to replace "z" was found 0 times in entry 1 under Added, want exactly once`},
-		{name: "a text that occurs twice", kind: kindAdded, n: 1, old: "a", want: `the text to replace "a" was found 2 times in entry 1 under Added, want exactly once`},
+		{name: "a missing text", kind: kindAdded, n: 1, old: "z", want: `the text to replace "z" was found 0 times in entry 1 under Added, want exactly once; the entry is: a b a`},
+		{name: "a text that occurs twice", kind: kindAdded, n: 1, old: "a", want: `the text to replace "a" was found 2 times in entry 1 under Added, want exactly once; the entry is: a b a`},
 		{name: "an empty text", kind: kindAdded, n: 1, old: "", want: "the text to replace is empty"},
 		{name: "the whole entry deleted", kind: kindAdded, n: 1, old: "a b a", want: "the entry is empty"},
 		{name: "a list marker", kind: kindAdded, n: 1, old: "a b", with: "- x", want: markerError},
