@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -32,12 +33,12 @@ var addCases = []struct {
 	{name: "an existing kind", source: unreleasedKinds, kind: kindAdded, entry: "b",
 		want: "## [Unreleased]\n\n### Added\n\n- a\n- b\n\n### Fixed\n\n- f\n\n## [1.0.0] - 2026-01-02\n\n### Added\n\n- d\n"},
 	{name: "the entry is trimmed and the kind ignores case", source: oneAddedFile, kind: "Added", entry: "  b  ",
-		want: "## [Unreleased]\n\n### Added\n\n- a\n- b\n"},
+		want: twoEntries},
 	{name: "a loose list stays loose", source: "## [Unreleased]\n\n### Added\n\n- a\n\n- b\n\n### Fixed\n\n- f\n", kind: kindAdded, entry: "c",
 		want: "## [Unreleased]\n\n### Added\n\n- a\n\n- b\n\n- c\n\n### Fixed\n\n- f\n"},
 	{name: "the marker and indentation of the last entry", source: "## [Unreleased]\n\n### Added\n\n  * a\n", kind: kindAdded, entry: "b",
 		want: "## [Unreleased]\n\n### Added\n\n  * a\n  * b\n"},
-	{name: "numbers run through several lists, the last marker is used", source: "## [Unreleased]\n\n### Added\n\n- a\n\n* b\n\nText.\n\n### Fixed\n\n- f\n", kind: kindAdded, entry: "c",
+	{name: "entries run through several lists, the last marker is used", source: "## [Unreleased]\n\n### Added\n\n- a\n\n* b\n\nText.\n\n### Fixed\n\n- f\n", kind: kindAdded, entry: "c",
 		want: "## [Unreleased]\n\n### Added\n\n- a\n\n* b\n* c\n\nText.\n\n### Fixed\n\n- f\n"},
 	{name: "after an entry that ends in a fenced code block", source: "## [Unreleased]\n\n### Added\n\n- a\n\n  ```\n  x\n  ```\n", kind: kindAdded, entry: "b",
 		want: "## [Unreleased]\n\n### Added\n\n- a\n\n  ```\n  x\n  ```\n- b\n"},
@@ -75,12 +76,15 @@ var addCases = []struct {
 func TestAdd(t *testing.T) {
 	for _, tt := range addCases {
 		t.Run(tt.name, func(t *testing.T) {
-			got, n, err := Add([]byte(tt.source), tt.kind, tt.entry)
+			got, hash, err := Add([]byte(tt.source), tt.kind, tt.entry)
 			if err != nil || string(got) != tt.want {
 				t.Fatalf("Add = %q, %v, want %q", got, err, tt.want)
 			}
-			if line, err := Summary(got, tt.kind, n); err != nil || !strings.HasSuffix(line, ": "+strings.TrimSpace(tt.entry)) {
-				t.Errorf("Summary of the new entry %d = %q, %v, want it to end with %q", n, line, err, strings.TrimSpace(tt.entry))
+			if want := entryHash(tt.kind, strings.TrimSpace(tt.entry)); hash != want {
+				t.Errorf("hash of the new entry = %q, want %q", hash, want)
+			}
+			if line, err := Summary(got, hash); err != nil || !strings.HasSuffix(line, ": "+strings.TrimSpace(tt.entry)) {
+				t.Errorf("Summary of the new entry %s = %q, %v, want it to end with %q", hash, line, err, strings.TrimSpace(tt.entry))
 			}
 		})
 	}
@@ -91,11 +95,11 @@ const onlyMarkers = "the entry must not be only - or * characters, a list item o
 func TestAdd_hiddenEntry(t *testing.T) {
 	tests := []struct{ name, source, kind, want string }{
 		{name: "an unclosed comment", source: "## [Unreleased]\n\n### Added\n\n- a\n\n<!-- todo", kind: kindFixed,
-			want: `the entry "new" would not be entry 1 under Fixed in Unreleased with everything else unchanged, it would be read as part of other content, such as an unclosed code fence or comment`},
+			want: `the entry "new" would not be an entry under Fixed in Unreleased with everything else unchanged, it would be read as part of other content, such as an unclosed code fence or comment`},
 		{name: "an empty bullet that CRLF changes", source: "## [Unreleased]\r\n\r\n### Added\r\n- a\r\n\r\n-", kind: kindFixed,
-			want: `the entry "new" would not be entry 1 under Fixed in Unreleased with everything else unchanged, it would be read as part of other content, such as an unclosed code fence or comment`},
+			want: `the entry "new" would not be an entry under Fixed in Unreleased with everything else unchanged, it would be read as part of other content, such as an unclosed code fence or comment`},
 		{name: "an indented heading that the new item would swallow", source: "## [Unreleased]\n\n   ### Fixed\n\n   - f\n", kind: kindAdded,
-			want: `the entry "new" would not be entry 1 under Added in Unreleased with everything else unchanged, it would be read as part of other content, such as an unclosed code fence or comment`},
+			want: `the entry "new" would not be an entry under Added in Unreleased with everything else unchanged, it would be read as part of other content, such as an unclosed code fence or comment`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -127,11 +131,14 @@ func TestAdd_errors(t *testing.T) {
 }
 
 func TestAdd_alreadyThere(t *testing.T) {
+	existing := func(kind, text string) string {
+		return fmt.Sprintf("the entry is already there as %s %s: %s", kind, entryHash(kind, text), text)
+	}
 	tests := []struct{ name, source, kind, entry, want string }{
-		{name: "the same text", source: oneAddedFile, kind: kindAdded, entry: "a", want: "the entry is already there as added 1: a"},
-		{name: "the number of the second entry", source: "## [Unreleased]\n\n### Added\n\n- a\n- b\n", kind: kindAdded, entry: " b ", want: "the entry is already there as added 2: b"},
-		{name: "whitespace and continuation lines do not matter", source: "## [Unreleased]\n\n### Added\n\n- one  two\n  three\n", kind: "ADDED", entry: "one two three", want: "the entry is already there as added 1: one two three"},
-		{name: "a second list of the kind", source: "## [Unreleased]\n\n### Added\n\n- a\n\nText.\n\n- b\n", kind: kindAdded, entry: "b", want: "the entry is already there as added 2: b"},
+		{name: "the same text", source: oneAddedFile, kind: kindAdded, entry: "a", want: existing(kindAdded, "a")},
+		{name: "the second entry", source: twoEntries, kind: kindAdded, entry: " b ", want: existing(kindAdded, "b")},
+		{name: "whitespace and continuation lines do not matter", source: "## [Unreleased]\n\n### Added\n\n- one  two\n  three\n", kind: "ADDED", entry: "one two three", want: existing(kindAdded, "one two three")},
+		{name: "a second list of the kind", source: "## [Unreleased]\n\n### Added\n\n- a\n\nText.\n\n- b\n", kind: kindAdded, entry: "b", want: existing(kindAdded, "b")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

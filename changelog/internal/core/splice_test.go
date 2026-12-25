@@ -14,9 +14,12 @@ func TestCommandsKeepTheFileClean(t *testing.T) {
 		{"add to an existing kind", func(s []byte) ([]byte, error) { got, _, err := Add(s, kindAdded, "x"); return got, err }},
 		{"add a new kind", func(s []byte) ([]byte, error) { got, _, err := Add(s, "security", "x"); return got, err }},
 		{"add a kind between", func(s []byte) ([]byte, error) { got, _, err := Add(s, "changed", "x"); return got, err }},
-		{"edit", func(s []byte) ([]byte, error) { return Edit(s, kindFixed, 1, "x") }},
-		{"remove an entry", func(s []byte) ([]byte, error) { return Remove(s, kindAdded, 1) }},
-		{"remove a kind", func(s []byte) ([]byte, error) { return Remove(s, kindFixed, 1) }},
+		{"edit", func(s []byte) ([]byte, error) {
+			got, _, err := Edit(s, entryHash(kindFixed, "f"), "x")
+			return got, err
+		}},
+		{"remove an entry", func(s []byte) ([]byte, error) { return Remove(s, entryHash(kindAdded, "a")) }},
+		{"remove a kind", func(s []byte) ([]byte, error) { return Remove(s, entryHash(kindFixed, "f")) }},
 		{"release", func(s []byte) ([]byte, error) { return Release(s, vv11, releaseDate) }},
 	}
 	files := map[string]string{

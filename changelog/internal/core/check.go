@@ -48,7 +48,7 @@ func Check(c *Changelog) []Finding {
 	for i, s := range c.Sections {
 		findings = append(findings, checkKinds(s)...)
 		if i == 0 && s.Title == unreleased {
-			findings = append(findings, checkRepeats(c, s)...)
+			findings = append(findings, checkRepeats(s)...)
 			continue
 		}
 		r, ok := parseRelease(s)
@@ -111,13 +111,15 @@ func checkKinds(s Section) []Finding {
 	return findings
 }
 
-func checkRepeats(c *Changelog, s Section) []Finding {
+func checkRepeats(s Section) []Finding {
 	var findings []Finding
+	var seen []string
 	for _, kind := range s.Kinds {
-		for i, e := range kind.Entries {
-			if n := repeated(c.source, Kind{Entries: kind.Entries[:i]}, e.Text(c.source)); n > 0 {
-				findings = append(findings, Finding{Line: line(c.source, e.Offset), Message: fmt.Sprintf("entry %d under %s repeats entry %d", e.Number, kind.Name, n)})
+		for _, e := range kind.Entries {
+			if slices.Contains(seen, e.Hash) {
+				findings = append(findings, Finding{Line: e.Line, Message: fmt.Sprintf("entry %s under %s has the hash of an earlier entry, so it repeats it or, rarely, collides with it, and neither can be named", e.Hash, kind.Name)})
 			}
+			seen = append(seen, e.Hash)
 		}
 	}
 	return findings

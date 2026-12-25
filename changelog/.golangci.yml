@@ -95,6 +95,7 @@ linters:
             - "**/internal/core/**"
           allow:
             - bytes$
+            - crypto/sha256$
             - errors$
             - fmt$
             - math$

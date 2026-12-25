@@ -9,7 +9,7 @@ import (
 // Match is an entry that answers a query.
 type Match struct {
 	Section, Kind string
-	Number        int
+	Hash          string
 	Text          string
 }
 
@@ -23,7 +23,7 @@ func Search(source []byte, query, kind string) ([]Match, error) {
 				continue
 			}
 			for _, e := range k.Entries {
-				entries = append(entries, Match{Section: section.Label, Kind: k.Name, Number: e.Number, Text: e.Text(source)})
+				entries = append(entries, Match{Section: section.Label, Kind: k.Name, Hash: e.Hash, Text: e.Text(source)})
 				texts = append(texts, e.Text(source))
 			}
 		}

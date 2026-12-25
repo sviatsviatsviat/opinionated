@@ -68,7 +68,9 @@ func addEntries(source []byte, section *Section, kind *Kind, list *ast.List, end
 		if next := item.NextSibling(); next != nil {
 			itemEnd = trimmedEnd(source, next.Pos())
 		}
-		kind.Entries = append(kind.Entries, Entry{Number: len(kind.Entries) + 1, Offset: item.Pos(), End: itemEnd})
+		e := Entry{Line: line(source, item.Pos()), Offset: item.Pos(), End: itemEnd}
+		e.Hash = entryHash(kind.Name, e.Text(source))
+		kind.Entries = append(kind.Entries, e)
 	}
 }
 

@@ -24,16 +24,16 @@ go install github.com/sviatsviatsviat/opinionated/changelog@latest
 
 `--file` sets the changelog's path before any command; it defaults to `CHANGELOG.md` in the current directory. Any error, invalid usage included, prints `changelog: error: ...` to stderr and exits 1; invalid usage or an impossible edit leaves the file as it was. The commands that write print nothing on success.
 
-`show [<version>]` prints the body of a section, Unreleased by default, without its heading and trailing link definitions. Each entry's list marker is replaced with its number, `1.`, `2.`, restarting in every kind, so that an entry can be named by number; nothing else changes. `--raw` prints the body as written, for release notes. `--kind=<kind>` prints only the `###` heading of that kind and what is under it. `--kind=<kind> --entry=<n>` prints only that entry, as `<n>. <text>`, or with `--raw` its text alone, without the marker, so that an entry of one line goes to `edit` on stdin as it is; continuation lines and nested content come as written, and `edit` takes an entry of one line only. A number that does not exist, or a kind that is absent, is an error with `--entry`, as for `edit`. Without it, an empty section or an absent kind prints nothing. An absent section is an error. The version ignores case and a leading `v`.
+`show [<version>]` prints the body of a section, Unreleased by default, without its heading and trailing link definitions. Each entry's list marker is replaced with its hash and a colon, such as `kbtqs:`, so that an entry can be named for `edit` and `remove`; nothing else changes. [Entry hashes](#entry-hashes) says what a hash is. `--raw` prints the body as written, for release notes. `--kind=<kind>` prints only the `###` heading of that kind and what is under it. `--entry=<hash>` prints only that entry, as `<hash>: <text>`, or with `--raw` its text alone, without the marker, so that an entry of one line goes to `edit` on stdin as it is; continuation lines and nested content come as written, and `edit` takes an entry of one line only. The hash names its kind, so `--kind` with `--entry` is an error; so is a hash that no entry of the section has, or that several do. Without `--entry`, an empty section or an absent kind prints nothing. An absent section is an error. The version ignores case and a leading `v`.
 
 ```sh
 changelog show
 changelog show --kind=added
-changelog show --kind=added --entry=3 --raw
+changelog show --entry=kbtqs --raw
 changelog show v0.1.0 --raw
 ```
 
-`search <query>...` prints the entries of all sections that match the words, best first; bullets outside a `###` kind are not searched. The output is one block per match, `<section> <kind> <number>: <text>`, where the number is the one `show` prints and continuation lines follow as written. Matching ignores case, stop words and word endings, and rarer words rank higher. A query word that no entry has matches its nearest spellings instead, within one edit for words of 4 to 6 letters and two for 7 or more, where swapping neighbouring letters is one edit; a word with a digit always matches exactly. `--kind=<kind>` keeps one kind and `--limit=<n>` the best n, 10 by default. No match prints nothing and exits 0; a query without searchable words is an error.
+`search <query>...` prints the entries of all sections that match the words, best first; bullets outside a `###` kind are not searched. The output is one block per match, `<section> <kind> <hash>: <text>`, where the hash is the one `show` prints and continuation lines follow as written. Matching ignores case, stop words and word endings, and rarer words rank higher. A query word that no entry has matches its nearest spellings instead, within one edit for words of 4 to 6 letters and two for 7 or more, where swapping neighbouring letters is one edit; a word with a digit always matches exactly. `--kind=<kind>` keeps one kind and `--limit=<n>` the best n, 10 by default. No match prints nothing and exits 0; a query without searchable words is an error.
 
 ```sh
 changelog search dead links --kind=fixed
@@ -45,7 +45,7 @@ changelog search dead links --kind=fixed
 - a section heading that is not `## [X.Y.Z] - YYYY-MM-DD` with a SemVer version and a real date, followed by ` [YANKED]` when the release was withdrawn, or that does not use the `v` prefix the oldest release uses;
 - a release without entries, or not older than the release above it;
 - a `###` heading that is not one of Added, Changed, Deprecated, Removed, Fixed and Security, or that repeats in a section;
-- an entry under Unreleased that repeats an earlier entry of its kind, as `entry 3 under Added repeats entry 1`. Releases are not checked, so a published release never starts to fail.
+- an entry under Unreleased whose hash an earlier entry of Unreleased has, as `entry kbtqs under Added has the hash of an earlier entry, ...`: it repeats that entry, or, with a probability of about 1 in 2,400 for 100 entries, collides with it. Neither can then be named by `edit` and `remove`, so change one in the file by hand. Releases are not checked, so a published release never starts to fail.
 
 `check npm` is for npm packages: it also reports when the version in the `package.json` next to the changelog is not that of the newest release, as `package.json: <problem>`. Before the first release there is nothing to compare.
 
@@ -59,32 +59,40 @@ changelog add fixed - <<'ENTRY'
 ENTRY
 ```
 
-`add` and `edit` print the entry as it is now on stdout, as `<kind> <n>: <text>`; `remove` prints the one that is gone, as `removed <kind> <n>: <text>`. The text is on one line and cut to 72 characters with `…`, and `n` is the number that `edit` and `remove` take, so there is no need to run `show` to find it. A command that fails prints nothing on stdout. `show --entry` prints an entry in full, and so do the errors of `edit` and `remove`, as the whole text is needed to choose `--expect`.
+`add` prints the entry as it is now on stdout, as `<kind> <hash>: <text>`; `edit` prints `edited <old hash> -> <kind> <new hash>: <text>`, as an edit changes the hash; `remove` prints the one that is gone, as `removed <kind> <hash>: <text>`. The text is on one line and cut to 72 characters with `…`, and the hash is the one that `edit` and `remove` take next, so there is no need to run `show` to find it. A command that fails prints nothing on stdout. `show --entry` prints an entry in full.
 
 ```console
 $ changelog add added "A check can report a warning beside its findings, and `wat check` prints it."
-added 3: A check can report a warning beside its findings, and `wat check` prints…
-$ changelog remove added 3 --expect warning
-removed added 3: A check can report a warning beside its findings, and `wat check` prints…
+added uhlux: A check can report a warning beside its findings, and `wat check` prints…
+$ changelog edit uhlux --replace "a warning" --with "warnings"
+edited uhlux -> added pmsxs: A check can report warnings beside its findings, and `wat check` prints…
+$ changelog remove pmsxs
+removed added pmsxs: A check can report warnings beside its findings, and `wat check` prints…
 ```
 
 An entry of more than 400 characters, runs of spaces counted once, is hard to read in release notes. `add` and `edit` write it and exit 0, but print a warning to stderr, after the line on stdout, advising to split it into entries that each say one change or one step the user must take, such as the steps of a breaking change. The limit is fixed.
 
 ```console
 $ changelog add changed "$(printf 'word %.0s' $(seq 100))"
-changed 1: word word word word word word word word word word word word word word wo…
-changelog: warning: changed 1 has 499 characters, more than 400: a long entry is hard to read in release notes, so consider splitting it into entries that each say one change or one step the user must take
+changed nqrsg: word word word word word word word word word word word word word word wo…
+changelog: warning: changed nqrsg has 499 characters, more than 400: a long entry is hard to read in release notes, so consider splitting it into entries that each say one change or one step the user must take
 ```
 
-`edit <kind> <n> --expect <text> <entry>` replaces the text of entry `n` of the kind under Unreleased, its continuation lines and nested content included; `n` is the number `show` prints, and the marker stays. Numbers shift after a removal, so a stale one names another entry: `--expect <text>` is required on `edit` in every form and on `remove`, and the entry must contain the text as written in the file, otherwise nothing changes and the error shows the entry the number names now. Without `--expect` the call fails the same way, and `--expect -` is an error, as the text is not read from stdin. `edit <kind> <n> --expect <text> --replace <old> --with <new>` replaces only a part: `<old>` must occur exactly once in the entry as written in the file, otherwise nothing changes and the error says how often it was found and shows the entry the number names; an empty `--with` deletes it, and the result follows the rules of an entry. `-` reads the entry, `--replace` or `--with` from stdin, but only one of them, as stdin is one text; the line break that ends it is dropped.
+`edit <hash> <entry>` replaces the text of the entry with that hash under Unreleased, its continuation lines and nested content included, and the marker stays. The hash comes from `show`, `search`, `add` or an earlier `edit`, and names the entry's content, so it does not shift when other entries are removed: it names the entry that was meant, or nothing, and then the file stays as it was. An edit changes the hash, so the old one names nothing afterwards and `edit` prints the new one. `edit <hash> --replace <old> --with <new>` replaces only a part: `<old>` must occur exactly once in the entry as written in the file, otherwise nothing changes and the error says how often it was found and shows the entry; an empty `--with` deletes it, and the result follows the rules of an entry. `-` reads the entry, `--replace` or `--with` from stdin, but only one of them, as stdin is one text; the line break that ends it is dropped. An edit that gives the entry the text of another entry is refused, naming the hash they would share, and changes nothing.
 
 ```sh
-changelog edit added 3 --expect 'old' --replace 'old `text`' --with - <<'NEW'
+changelog edit kbtqs --replace 'old `text`' --with - <<'NEW'
 new `text`
 NEW
 ```
 
-`remove <kind> <n> --expect <text>` removes entry `n`, and the kind's heading with the last entry unless other content is under it, only if the entry contains the text, as `edit` does. `edit` and `remove` work on Unreleased only.
+`remove <hash>` removes that entry, and the kind's heading with the last entry unless other content is under it. `edit` and `remove` work on Unreleased only; a hash of a release is an error that says where it is. A number, an unknown hash and a hash that two entries have are errors that change nothing. The v0.2.1 forms `edit added 2 <entry>` and `remove added 2` fail with an error that says entries are named by the hash `show` prints.
+
+### Entry hashes
+
+An entry is named by a hash of five lowercase letters, such as `kbtqs`. It is calculated from the entry every time and never written to the changelog or stored: the first 64 bits of the SHA-256 of the lowercase kind, a line break and the text, written as five letters, base 26. The text has its runs of whitespace, continuation lines included, as one space, the rule by which `add` refuses a repeat, so two entries have the same hash exactly when `add` would call one a repeat of the other. The kind is part of it, so the same text under `Added` and `Fixed` has two hashes, and `edit <hash>` needs no kind. The same entry has the same hash on every platform and in every later version.
+
+There are 26^5 = 11,881,376 hashes. The probability that two of n entries share one is about n(n-1)/2 / 26^5: 1 in 9,700 for 50 entries, 1 in 2,400 for 100, 1 in 600 for 200. A hash that two entries have, because they repeat each other or collide, is an error for `show --entry`, `edit` and `remove`, which change nothing and give the lines of the entries; `check` reports it. Change one of them in the file by hand. A hash is written whole: a prefix, upper case or a number is not accepted. A hash can by chance spell a kind, such as `added` or `fixed`, about once in 6 million entries. No command takes a kind and a hash in the same place, so the first argument of `edit` and `remove` is read as a hash, and a kind followed by a number is taken for the old form only when no entry of Unreleased has that hash.
 
 `release <version>` inserts `## [<version>] - <today>` under the Unreleased heading, so the entries become that release and an empty Unreleased stays above it. The version must be SemVer, written with the `v` prefix the oldest release has or lacks, and newer than the newest release. Unreleased must have entries, and the section below it a valid release heading. The link definitions at the end of the file are not updated.
 

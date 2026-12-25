@@ -16,7 +16,7 @@ func summary(source string) []string {
 			entries := make([]string, len(k.Entries))
 			for i, e := range k.Entries {
 				first, _, _ := strings.Cut(source[e.Offset:], "\n")
-				entries[i] = fmt.Sprintf("%d=%s", e.Number, strings.TrimSpace(first))
+				entries[i] = fmt.Sprintf("%d=%s", i+1, strings.TrimSpace(first))
 			}
 			parts = append(parts, fmt.Sprintf("%s@%d[%s]", k.Name, k.Line, strings.Join(entries, ";")))
 		}
