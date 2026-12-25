@@ -52,6 +52,16 @@ const (
 	entryOne           = "--entry=1"
 )
 
+var longEntry = strings.Repeat("x", 401)
+
+func withEntry(old, format, entry string) string {
+	return strings.Replace(base, old, fmt.Sprintf(format, entry), 1)
+}
+
+func cutLine(prefix string) string {
+	return fmt.Sprintf("%s: %s…\n", prefix, strings.Repeat("x", 72))
+}
+
 var checkNpm = []string{checkCmdName, "npm"}
 
 var runCases = []struct {
@@ -176,6 +186,11 @@ var writeCases = []struct {
 	wantErr  string
 }{
 	{name: addCmdName, args: []string{addCmdName, addedKind, "c"}, file: base, wantFile: strings.Replace(base, "- b\n", "- b\n- c\n", 1), wantOut: "added 3: c\n"},
+	{name: "add of a long entry warns on stderr", args: []string{addCmdName, addedKind, longEntry}, file: base, wantFile: withEntry("- b\n", "- b\n- %s\n", longEntry), wantOut: cutLine("added 3"), wantErr: "changelog: warning: added 3 has 401 characters, more than 400: "},
+	{name: "add of an entry of 400 characters does not warn", args: []string{addCmdName, addedKind, longEntry[1:]}, file: base, wantFile: withEntry("- b\n", "- b\n- %s\n", longEntry[1:]), wantOut: cutLine("added 3")},
+	{name: "edit to a long entry warns on stderr", args: []string{editCmdName, addedKind, "2", expectFlag, "b", longEntry}, file: base, wantFile: withEntry("- b\n", "- %s\n", longEntry), wantOut: cutLine("added 2"), wantErr: "changelog: warning: added 2 has 401 characters, more than 400: "},
+	{name: "edit --replace to a long entry warns on stderr", args: []string{editCmdName, addedKind, "2", expectFlag, "b", replaceFlag, "b", withFlag, longEntry}, file: base, wantFile: withEntry("- b\n", "- %s\n", longEntry), wantOut: cutLine("added 2"), wantErr: "changelog: warning: added 2 has 401 characters, more than 400: "},
+	{name: "edit of an entry that stays long still warns", args: []string{editCmdName, addedKind, "1", expectFlag, "x", longEntry + "y"}, file: withEntry("- a\n", "- %s\n", longEntry), wantFile: withEntry("- a\n", "- %sy\n", longEntry), wantOut: cutLine("added 1"), wantErr: "changelog: warning: added 1 has 402 characters, more than 400: "},
 	{name: "add from stdin", args: []string{addCmdName, fixedKind, "-"}, stdin: "uses `x`\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- uses `x`\n\n## [v1.0.0]", 1), wantOut: "fixed 1: uses `x`\n"},
 	{name: "add cuts a long entry to one line", args: []string{addCmdName, fixedKind, "-"}, stdin: "`check` no longer fails on a file without a final newline, and names the line.\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- `check` no longer fails on a file without a final newline, and names the line.\n\n## [v1.0.0]", 1), wantOut: "fixed 1: `check` no longer fails on a file without a final newline, and names the…\n"},
 	{name: "remove the last entry of a kind", args: []string{removeCmdName, fixedKind, "1", expectFlag, "c"}, file: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- c\n  d\n\n## [v1.0.0]", 1), wantFile: base, wantOut: "removed fixed 1: c d\n"},

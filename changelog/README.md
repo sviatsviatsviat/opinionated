@@ -68,6 +68,14 @@ $ changelog remove added 3 --expect warning
 removed added 3: A check can report a warning beside its findings, and `wat check` prints…
 ```
 
+An entry of more than 400 characters, runs of spaces counted once, is hard to read in release notes. `add` and `edit` write it and exit 0, but print a warning to stderr, after the line on stdout, advising to split it into entries that each say one change or one step the user must take, such as the steps of a breaking change. The limit is fixed.
+
+```console
+$ changelog add changed "$(printf 'word %.0s' $(seq 100))"
+changed 1: word word word word word word word word word word word word word word wo…
+changelog: warning: changed 1 has 499 characters, more than 400: a long entry is hard to read in release notes, so consider splitting it into entries that each say one change or one step the user must take
+```
+
 `edit <kind> <n> --expect <text> <entry>` replaces the text of entry `n` of the kind under Unreleased, its continuation lines and nested content included; `n` is the number `show` prints, and the marker stays. Numbers shift after a removal, so a stale one names another entry: `--expect <text>` is required on `edit` in every form and on `remove`, and the entry must contain the text as written in the file, otherwise nothing changes and the error shows the entry the number names now. Without `--expect` the call fails the same way, and `--expect -` is an error, as the text is not read from stdin. `edit <kind> <n> --expect <text> --replace <old> --with <new>` replaces only a part: `<old>` must occur exactly once in the entry as written in the file, otherwise nothing changes and the error says how often it was found and shows the entry the number names; an empty `--with` deletes it, and the result follows the rules of an entry. `-` reads the entry, `--replace` or `--with` from stdin, but only one of them, as stdin is one text; the line break that ends it is dropped.
 
 ```sh
