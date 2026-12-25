@@ -55,10 +55,10 @@ check_golangci_lint() {
     have golangci-lint 'runs the lint step' || return 0
     local want have_version
     # The CI workflow owns the pin, so the script cannot drift from it.
-    want=$(sed -n 's/.*golangci-lint@v\([0-9][0-9.]*\).*/\1/p' ../.github/workflows/adr.yml | head -n 1)
+    want=$(sed -n 's/.*golangci-lint@v\([0-9][0-9.]*\).*/\1/p' ../.github/workflows/conventional-commits.yml | head -n 1)
     have_version=$(golangci-lint version 2>&1 | sed -n 's/.*version \(v\)\{0,1\}\([0-9][0-9.]*\).*/\2/p' | head -n 1)
     if [[ -z $want ]]; then
-        fail 'golangci-lint: no pinned version found in .github/workflows/adr.yml'
+        fail 'golangci-lint: no pinned version found in .github/workflows/conventional-commits.yml'
     elif [[ $have_version == "$want" ]]; then
         ok "golangci-lint $have_version"
     else

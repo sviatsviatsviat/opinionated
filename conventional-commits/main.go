@@ -3,6 +3,7 @@ package main
 
 import (
 	_ "embed"
+	"fmt"
 	"io"
 	"os"
 
@@ -14,6 +15,8 @@ import (
 	"github.com/sviatsviatsviat/opinionated/conventional-commits/internal/manifest"
 )
 
+const requiredMarketplace = 3
+
 const description = `conventional-commits — check a commit message against the Conventional Commits format.
 
 Typical use, as the commit-msg hook of a project (git passes the path of the message in $1):
@@ -21,7 +24,14 @@ Typical use, as the commit-msg hook of a project (git passes the path of the mes
 	#!/bin/sh
 	exec conventional-commits check --scopes=ci,deps,agents <"$1"
 
-	git log -1 --format=%B | conventional-commits check   check a commit already made
+	git log -1 --format=%%B | conventional-commits check   check a commit already made
+
+To give a coding agent the skill that says how to write a message, add the plugin to the project:
+
+	claude plugin marketplace add sviatsviatsviat/opinionated@marketplace/v%[1]d --scope=project
+	claude plugin install conventional-commits@opinionated --scope=project
+
+Skip the first command when the project already uses marketplace/v%[1]d or a newer one: it replaces the pin of the marketplace in .claude/settings.json, an older pin as well as a newer one.
 
 Exit codes:
 
@@ -54,7 +64,7 @@ func run(args []string, env environment) int {
 	a.Version.Deps = version.Deps{Stdout: env.stdout, Version: func() (string, error) { return manifest.Version(pluginManifest) }}
 	parser := kong.Must(a,
 		kong.Name("conventional-commits"),
-		kong.Description(description),
+		kong.Description(fmt.Sprintf(description, requiredMarketplace)),
 		kong.Writers(env.stdout, env.stderr),
 		// Kong keeps parsing after --help, so remember it instead of exiting.
 		kong.Exit(func(int) { helped = true }),
