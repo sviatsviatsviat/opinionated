@@ -61,13 +61,9 @@ func trimLineEnd(s string) string {
 	return strings.TrimSuffix(strings.TrimSuffix(s, "\n"), "\r")
 }
 
-const help = `Revise entry n of a kind under Unreleased: replace only a part of it with --replace and --with, or all of its text with <entry>, the continuation lines and nested content with it. The list marker stays.
-
---replace is the way to revise an entry; send the whole entry only when most of it changes. The --replace text must occur exactly once in the entry, as written in the file, or nothing is changed and the error says how often it was found. An empty --with deletes the text. Each of --replace, --with and the entry can be -, to read it from stdin, which avoids shell quoting of backticks; only one of them can be.
-
-    changelog edit added 3 --replace 'old words' --with 'new words'
-
-Only Unreleased can be edited. The result follows the rules of add.`
-
 // Help returns the long help.
-func (Cmd) Help() string { return help }
+func (Cmd) Help() string {
+	return `Revise entry n of a kind under Unreleased. --replace with --with changes only a part of it and is the way to revise an entry; <entry> replaces all of its text, continuation lines and nested content with it, for when most of it changes. The list marker stays.
+
+The --replace text must occur exactly once in the entry as written in the file, or nothing changes and the error says how often it was found. An empty --with deletes it. The entry, --replace and --with can be -, to read it from stdin, but only one of them. Only Unreleased can be edited. The result follows the rules of add.`
+}
