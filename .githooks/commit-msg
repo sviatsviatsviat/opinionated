@@ -1,0 +1,2 @@
+#!/bin/sh
+exec go run -C conventional-commits . check <"$1"
