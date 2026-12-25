@@ -3,6 +3,7 @@ package recorddir
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -26,11 +27,19 @@ func (d Dir) Path(name string) string {
 // Read returns the entries by name. A directory that does not exist has none.
 func (d Dir) Read() ([]File, error) {
 	entries, err := os.ReadDir(string(d))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
+	}
+	if len(entries) == 0 {
+		// Windows may report a file in place of the directory as missing or empty.
+		info, statErr := os.Stat(string(d))
+		switch {
+		case statErr == nil && !info.IsDir():
+			return nil, fmt.Errorf("%s is not a directory", d)
+		case statErr != nil && !errors.Is(statErr, fs.ErrNotExist):
+			return nil, statErr
+		}
+		return nil, nil
 	}
 	files := make([]File, 0, len(entries))
 	for _, entry := range entries {
