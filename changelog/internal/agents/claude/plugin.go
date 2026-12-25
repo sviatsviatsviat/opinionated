@@ -56,9 +56,12 @@ func (p Plugin) Install() error {
 	if err != nil {
 		return err
 	}
+	if strings.HasPrefix(source, "-") {
+		return fmt.Errorf(".claude/settings.json: the source of the opinionated marketplace starts with \"-\": %q", source)
+	}
 	var commands []*exec.Cmd
 	if source != "" {
-		//nolint:gosec // G204: the source is from the settings of this project or built into this binary
+		//nolint:gosec // G204: the source is built into this binary or, from the settings of this project, does not start with a dash
 		commands = append(commands, exec.Command(claude, "plugin", "marketplace", "add", source, projectScope))
 	}
 	commands = append(commands,

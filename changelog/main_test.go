@@ -676,6 +676,31 @@ func TestRun_installClaude_pin(t *testing.T) {
 	}
 }
 
+func TestRun_installClaude_dashSource(t *testing.T) {
+	for _, tt := range []struct{ name, source, wantSource string }{
+		{"github", `"source": "github", "repo": "--help/x", "ref": "main"`, "--help/x@main"},
+		{"git", `"source": "git", "url": "-oProxyCommand=x", "ref": "v1"`, "-oProxyCommand=x#v1"},
+		{"url", `"source": "url", "url": "--help"`, "--help"},
+		{"directory", `"source": "directory", "path": "-r"`, "-r"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			env := testEnv(strings.NewReader(""), &stdout, &stderr, nil)
+			env.readSettings = func() ([]byte, error) {
+				return fmt.Appendf(nil, `{"extraKnownMarketplaces": {"opinionated": {"source": {%s}}}}`, tt.source), nil
+			}
+			env.claude = func(command *exec.Cmd) ([]byte, error) {
+				t.Errorf("ran %q", command.Args)
+				return nil, nil
+			}
+			want := fmt.Sprintf("changelog: error: .claude/settings.json: the source of the opinionated marketplace starts with \"-\": %q\n", tt.wantSource)
+			if code := run([]string{installCmdName, claudeCmdName}, env); code != 1 || stdout.Len() != 0 || stderr.String() != want {
+				t.Fatalf("exit = %d, stdout = %q, stderr = %q, want exit 1 and stderr %q", code, &stdout, &stderr, want)
+			}
+		})
+	}
+}
+
 func TestRun_installClaude_unreadableSettings(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	env := testEnv(strings.NewReader(""), &stdout, &stderr, nil)
