@@ -47,6 +47,9 @@ const (
 	helpCmdName        = "help"
 	installCmdName     = "install"
 	kindAdded          = "--kind=added"
+	rawFlag            = "--raw"
+	release100         = "v1.0.0"
+	entryOne           = "--entry=1"
 )
 
 var checkNpm = []string{checkCmdName, "npm"}
@@ -81,17 +84,25 @@ var runCases = []struct {
 	{name: "check npm with a broken package.json", args: checkNpm, files: map[string]string{changelogFile: clean, packageFile: "{"}, wantCode: 1, wantErr: "changelog: error: package.json: "},
 	{name: "check an unknown package", args: []string{checkCmdName, "cargo"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: [<package>] must be one of"},
 	{name: "show Unreleased by default", args: []string{showCmdName}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. a\n2. b\n\n### Fixed\n\n1. c\n"},
-	{name: "show raw", args: []string{showCmdName, "--raw"}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n"},
+	{name: "show raw", args: []string{showCmdName, rawFlag}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n"},
 	{name: "show a version", args: []string{showCmdName, "1.0.0"}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. d\n"},
 	{name: "show a kind", args: []string{showCmdName, kindAdded}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. a\n2. b\n"},
-	{name: "show the last kind raw", args: []string{showCmdName, "--kind=fixed", "--raw"}, files: map[string]string{changelogFile: clean}, wantOut: "### Fixed\n\n- c\n"},
-	{name: "show a kind of a version", args: []string{showCmdName, "v1.0.0", kindAdded}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. d\n"},
+	{name: "show the last kind raw", args: []string{showCmdName, "--kind=fixed", rawFlag}, files: map[string]string{changelogFile: clean}, wantOut: "### Fixed\n\n- c\n"},
+	{name: "show a kind of a version", args: []string{showCmdName, release100, kindAdded}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. d\n"},
 	{name: "show an absent kind", args: []string{showCmdName, "--kind=removed"}, files: map[string]string{changelogFile: clean}},
 	{name: "show a repeated kind", args: []string{showCmdName, kindAdded}, files: map[string]string{changelogFile: "## [Unreleased]\n\nIntro.\n\n### added\n\n- a\n\n### Fixed\n\n- b\n\n### Added\n\n- c\n\n[x]: https://example.com\n"},
 		wantOut: "### added\n\n1. a\n\n### Added\n\n1. c\n"},
 	{name: "show an unknown kind", args: []string{showCmdName, "--kind=misc"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: --kind must be one of"},
 	{name: "show an empty section", args: []string{showCmdName}, files: map[string]string{changelogFile: "## [Unreleased]\n\n## [1.0.0] - 2026-01-02\n"}},
 	{name: "show an absent section", args: []string{showCmdName, "2.0.0"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: CHANGELOG.md has no section \"2.0.0\"\n"},
+	{name: "show one entry", args: []string{showCmdName, kindAdded, "--entry=2"}, files: map[string]string{changelogFile: clean}, wantOut: "2. b\n"},
+	{name: "show one entry raw", args: []string{showCmdName, kindAdded, "--entry=2", rawFlag}, files: map[string]string{changelogFile: clean}, wantOut: "b\n"},
+	{name: "show one entry of a version", args: []string{showCmdName, release100, kindAdded, entryOne, rawFlag}, files: map[string]string{changelogFile: clean}, wantOut: "d\n"},
+	{name: "show one entry with continuation lines", args: []string{showCmdName, "--kind=fixed", entryOne, rawFlag}, files: map[string]string{changelogFile: "## [Unreleased]\n\n### Fixed\n\n- a `x`\n  more\n- b\n"}, wantOut: "a `x`\n  more\n"},
+	{name: "show an entry that does not exist", args: []string{showCmdName, kindAdded, "--entry=3"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: no entry 3 under Added in Unreleased, it has 2\n"},
+	{name: "show entry zero", args: []string{showCmdName, kindAdded, "--entry=0"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: no entry 0 under Added in Unreleased, it has 2\n"},
+	{name: "show an entry of an absent kind", args: []string{showCmdName, "--kind=removed", entryOne}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: no Removed in Unreleased\n"},
+	{name: "show an entry without a kind", args: []string{showCmdName, entryOne}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: --entry needs --kind, as entries are numbered in every kind\n"},
 	{name: "show a missing file", args: []string{showCmdName}, wantCode: 1, wantErr: openError},
 	{name: "no command", wantCode: 1, wantErr: "changelog: error: expected one of"},
 	{name: "unknown command", args: []string{"nosuch"}, wantCode: 1, wantErr: "changelog: error: unexpected argument nosuch"},
@@ -202,7 +213,7 @@ var writeCases = []struct {
 	{name: "edit a missing entry", args: []string{editCmdName, addedKind, "3", expectFlag, "a", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: no entry 3 under Added in Unreleased, it has 2"},
 	{name: "edit with a bad number", args: []string{editCmdName, addedKind, "one", expectFlag, "a", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error:"},
 	{name: "remove a missing kind", args: []string{removeCmdName, fixedKind, "1", expectFlag, "a"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: no Fixed in Unreleased"},
-	{name: "release an old version", args: []string{releaseCmdName, "v1.0.0"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: version 1.0.0 must be newer than the newest release 1.0.0"},
+	{name: "release an old version", args: []string{releaseCmdName, release100}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: version 1.0.0 must be newer than the newest release 1.0.0"},
 	{name: "release with the wrong prefix", args: []string{releaseCmdName, "1.1.0"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: write the version as v1.1.0"},
 	{name: "a missing file", args: []string{removeCmdName, addedKind, "1", expectFlag, "a"}, wantCode: 1, wantErr: openError},
 }
@@ -224,6 +235,23 @@ func TestRun_leavesStdinUnread(t *testing.T) {
 				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d, %q and %q", code, &stdout, &stderr, tt.wantCode, tt.wantOut, tt.wantErr)
 			}
 		})
+	}
+}
+
+// The text of one entry that show --raw prints is what edit takes on stdin.
+func TestRun_showEntryToEdit(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writeFiles(t, ".", map[string]string{changelogFile: "## [Unreleased]\n\n### Added\n\n- uses `x`, a-b\n- other\n"})
+	var shown bytes.Buffer
+	if code := run([]string{showCmdName, kindAdded, entryOne, rawFlag}, testEnv(strings.NewReader(""), &shown, io.Discard, time.Now)); code != 0 {
+		t.Fatalf("show exit = %d", code)
+	}
+	var stderr bytes.Buffer
+	if code := run([]string{editCmdName, addedKind, "1", expectFlag, "uses", "-"}, testEnv(&shown, io.Discard, &stderr, time.Now)); code != 0 {
+		t.Fatalf("edit exit = %d, stderr = %q", code, &stderr)
+	}
+	if got := readText(changelogFile); got != "## [Unreleased]\n\n### Added\n\n- uses `x`, a-b\n- other\n" {
+		t.Errorf("file after the round trip = %q", got)
 	}
 }
 

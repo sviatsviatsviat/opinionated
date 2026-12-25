@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - `edit <kind> <n> --replace <old> --with <new>` replaces a part of an Unreleased entry instead of all of it. The old text must occur exactly once in the entry, as written in the file, otherwise nothing changes and the error says how often it was found, with the entry the number names; an empty `--with` deletes it. `-` reads the entry, `--replace` or `--with` from stdin, for text with backticks, but only one of them.
+- `show --kind=<kind> --entry=<n>` prints one entry, as `<n>. <text>`, or with `--raw` its text without the list marker, which `edit` reads from stdin as it is when the entry is one line. A number that does not exist is an error; `--entry` without `--kind` too. Continuation lines and nested content come as written.
 
 ### Changed
 

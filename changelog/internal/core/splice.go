@@ -76,23 +76,11 @@ func verified(changed []byte, want []string, kind string, n int, entry string) (
 }
 
 func unreleasedEntry(source []byte, kind string, n int) (Kind, Entry, error) {
-	name, _, err := canonicalKind(kind)
-	if err != nil {
-		return Kind{}, Entry{}, err
-	}
 	section, ok := Parse(source).Find("unreleased")
 	if !ok {
 		return Kind{}, Entry{}, fmt.Errorf("there is no Unreleased section")
 	}
-	for _, k := range section.Kinds {
-		if strings.EqualFold(k.Name, name) {
-			if n < 1 || n > len(k.Entries) {
-				return Kind{}, Entry{}, fmt.Errorf("no entry %d under %s in Unreleased, it has %d", n, name, len(k.Entries))
-			}
-			return k, k.Entries[n-1], nil
-		}
-	}
-	return Kind{}, Entry{}, fmt.Errorf("no %s in Unreleased", name)
+	return section.Entry(kind, n)
 }
 
 func outline(source []byte, skip int) []string {
