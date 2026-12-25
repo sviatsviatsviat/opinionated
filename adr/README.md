@@ -45,6 +45,13 @@ Supersedes ADR-0002
 ## Context and Problem Statement
 ```
 
+`check git <base>` does what `check` does and also compares the records with `<base>`, such as `origin/main`, which is required: `adr` guesses none. It warns of each record that the base has and the branch changed or deleted, uncommitted changes included, as `adr: warning: <file>: ...` on stderr; a warning does not change the exit code, and findings of the format still exit 1. The branch is compared with the commit where it left the base, so what others merged since is not reported, and a record that the branch adds is a draft and is not reported either. Files that are not records are ignored. It runs `git diff --name-status --no-renames -z --relative --merge-base --end-of-options <base> -- <dir>`, run from the nearest existing directory of <dir>, so a renamed record counts as a deleted one. An unknown base, a clone without the history up to the merge base (CI needs `fetch-depth: 0`), a directory outside a git repository and a missing git are errors with exit 1 and the first line of git's message, never an empty result. Only this command needs git.
+
+```console
+$ adr check git origin/main
+adr: warning: docs/decisions/0001-store-sessions.md: the branch changed an accepted decision record, which may alter a decision without a new one
+```
+
 `version` prints the version of `adr` as `vX.Y.Z`; a binary built between releases prints the last one. `help [<command>]` prints what `<command> --help` does, or an overview of all commands.
 
 ## Development

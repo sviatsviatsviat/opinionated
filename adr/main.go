@@ -12,6 +12,7 @@ import (
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/helpcmd"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/version"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/core"
+	"github.com/sviatsviatsviat/opinionated/adr/internal/git"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/manifest"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/recorddir"
 )
@@ -22,6 +23,7 @@ Typical use:
 
 	adr check                 print each problem of the records
 	adr check --dir=docs/adr  the same, for records kept elsewhere
+	adr check git origin/main also warn of the records the branch changed
 
 Exit codes:
 
@@ -33,7 +35,7 @@ var pluginManifest []byte
 
 type app struct {
 	Dir     recorddir.Dir `help:"directory of the records" default:"docs/decisions"`
-	Check   check.Cmd     `cmd:"" help:"check the format of the records"`
+	Check   check.Cmd     `cmd:"" help:"check the records"`
 	Version version.Cmd   `cmd:"" help:"print the version of adr"`
 	Help    helpcmd.Cmd   `cmd:"" help:"explain a command"`
 }
@@ -50,14 +52,23 @@ func main() {
 func run(args []string, env environment) int {
 	a := &app{}
 	helped, failed := false, false
-	a.Check.Deps = check.Deps{Read: func() ([]core.File, error) {
+	checkDeps := check.Deps{Read: func() ([]core.File, error) {
 		entries, err := a.Dir.Read()
 		files := make([]core.File, len(entries))
 		for i, e := range entries {
 			files[i] = core.File{Name: e.Name, Regular: e.Regular, Data: e.Data}
 		}
 		return files, err
-	}, Path: func(name string) string { return a.Dir.Path(name) }, Stdout: env.stdout, Fail: func() { failed = true }}
+	}, Path: func(name string) string { return a.Dir.Path(name) }, Stdout: env.stdout, Stderr: env.stderr,
+		Changed: func(base string) ([]core.Change, error) {
+			changes, err := git.Changes(string(a.Dir), base)
+			result := make([]core.Change, len(changes))
+			for i, c := range changes {
+				result[i] = core.Change{Name: c.Name, Deleted: c.Deleted}
+			}
+			return result, err
+		}, Fail: func() { failed = true }}
+	a.Check.Deps = checkDeps
 	a.Version.Deps = version.Deps{Stdout: env.stdout, Version: func() (string, error) { return manifest.Version(pluginManifest) }}
 	parser := kong.Must(a,
 		kong.Name("adr"),
