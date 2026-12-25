@@ -1,0 +1,151 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+# Report every finding: by default only three with the same text are shown, so
+# --fix and a reader would see a rule's findings a few at a time.
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - unused # Staticcheck U1000
+    - dupl
+    - gocritic
+    - gocognit
+    - gocyclo
+    - funlen
+    - unparam
+    - interfacebloat
+    - goconst
+    - nestif
+    - depguard
+    - gosec
+    - revive
+    - misspell
+    - classfile
+    - noconcat
+    - commentsize
+    - privatedoc
+    - testpair
+    - solemember
+    - godoclint
+  settings:
+    custom:
+      classfile:
+        type: module
+        description: a class (a struct type with methods) lives with its methods in a file named after it, and no other type shares that file
+      noconcat:
+        type: module
+        description: a string is formatted, built with strings.Builder or written as a raw literal, not concatenated
+      commentsize:
+        type: module
+        description: a comment holds at most 30 words of prose
+      privatedoc:
+        type: module
+        description: an unexported declaration has no comment
+      testpair:
+        type: module
+        description: a test file with tests is named after a source file beside it
+      solemember:
+        type: module
+        description: a file with one member is named after it
+    # Only the package-overview rule: the other godoclint rules would add
+    # style checks on top of the comment rules above.
+    godoclint:
+      default: none
+      enable:
+        - single-pkg-doc
+    gosec:
+      severity: medium
+      confidence: medium
+      excludes:
+        - G304 # every path comes from the user of the command
+    # Lead-name godoc: exported comments must begin with the identifier
+    # (optional leading article for types). Enforced by:
+    #   - revive rule "exported" (missing docs + "should be of the form X ...")
+    #   - staticcheck ST1020 (funcs), ST1021 (types), ST1022 (vars/consts)
+    # golangci-lint defaults disable ST1020–ST1022; re-enable them here.
+    # Never add exclusions.presets: [comments] — it silences both checks.
+    staticcheck:
+      checks:
+        - all
+        - "-ST1000"
+        - "-ST1003"
+        - "-ST1016"
+        - ST1020
+        - ST1021
+        - ST1022
+    # The onion: core holds the logic, commands call it, the packages that reach
+    # the outside stand apart, and only the root package wires them together.
+    # Core and commands do no I/O, so their lists name each standard package too;
+    # a $ at the end keeps io from allowing io/ioutil. Patterns match absolute
+    # file paths; tests are included.
+    depguard:
+      rules:
+        core:
+          list-mode: strict
+          files:
+            - "**/internal/core/**"
+          allow:
+            - bytes$
+            - crypto/sha256$
+            - errors$
+            - fmt$
+            - math$
+            - regexp$
+            - slices$
+            - strings$
+            - testing$
+            - time$
+            - unicode$
+            - unicode/utf8$
+            - github.com/sviatsviatsviat/opinionated/adr/internal/core
+            - github.com/hbollon/go-edlib
+            - github.com/kljensen/snowball
+            - github.com/yuin/goldmark/v2
+        commands:
+          list-mode: strict
+          files:
+            - "**/internal/commands/**"
+          allow:
+            - errors$
+            - fmt$
+            - io$
+            - io/fs$
+            - strings$
+            - time$
+            - github.com/sviatsviatsviat/opinionated/adr/internal/core
+        # Every other package under internal, a new one included.
+        outside:
+          list-mode: strict
+          files:
+            - "**/internal/**"
+            - "!**/internal/core/**"
+            - "!**/internal/commands/**"
+          allow:
+            - $gostd
+    dupl:
+      threshold: 80
+    revive:
+      rules:
+        - name: exported
+          arguments:
+            - sayRepetitiveInsteadOfStutters
+  exclusions:
+    generated: lax
+    rules:
+      - path: _test\.go
+        linters:
+          - gosec
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
