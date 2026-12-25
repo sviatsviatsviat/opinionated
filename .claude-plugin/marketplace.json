@@ -16,7 +16,7 @@
         "source": "git-subdir",
         "url": "sviatsviatsviat/opinionated",
         "path": "changelog/plugin",
-        "ref": "changelog/v0.3.0"
+        "ref": "changelog/v0.4.0"
       }
     }
   ]
