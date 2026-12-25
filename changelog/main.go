@@ -65,15 +65,6 @@ type app struct {
 	Help    helpcmd.Cmd        `cmd:"" help:"explain a command"`
 }
 
-type environment struct {
-	stdin    io.Reader
-	stdout   io.Writer
-	stderr   io.Writer
-	now      func() time.Time
-	lookPath func(command string) (string, error)
-	claude   func(command *exec.Cmd) ([]byte, error)
-}
-
 func main() {
 	env := environment{stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, now: time.Now, lookPath: exec.LookPath, claude: claude.Run}
 	os.Exit(run(os.Args[1:], env))
@@ -100,8 +91,8 @@ func run(args []string, env environment) int {
 	a.Show.Deps = show.Deps{Changelog: &a.File, Stdout: env.stdout}
 	a.Search.Deps = search.Deps{Changelog: &a.File, Stdout: env.stdout}
 	a.Check.Deps = check.Deps{Changelog: &a.File, Stdout: env.stdout, NpmVersion: func() (string, string, error) { return npm.Version(filepath.Dir(a.File.Path())) }, Fail: func() { failed = true }}
-	a.Add.Deps = add.Deps{ChangeEntry: changeEntry, Stdout: env.stdout}
-	a.Edit.Deps = edit.Deps{Changelog: &a.File, Text: text, Stdout: env.stdout}
+	a.Add.Deps = add.Deps{ChangeEntry: changeEntry, Report: env.report}
+	a.Edit.Deps = edit.Deps{Changelog: &a.File, Text: text, Report: env.report}
 	a.Remove.Deps = remove.Deps{Changelog: &a.File, Stdout: env.stdout}
 	a.Release.Deps = release.Deps{Changelog: &a.File, Now: env.now}
 	a.Yank.Deps = yank.Deps{Changelog: &a.File}

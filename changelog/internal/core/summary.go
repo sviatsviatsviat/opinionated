@@ -19,3 +19,12 @@ func Summary(source []byte, kind string, n int) (string, error) {
 	}
 	return fmt.Sprintf("%s %d: %s", strings.ToLower(k.Name), n, string(text)), nil
 }
+
+// Written returns the Summary of entry n of kind under Unreleased, and a warning line, "changelog: warning: ...", when its text is longer than 400 characters, and "" otherwise.
+func Written(source []byte, kind string, n int) (line, warning string, err error) {
+	if line, err = Summary(source, kind, n); err != nil {
+		return "", "", err
+	}
+	warning, err = longEntryWarning(source, kind, n)
+	return line, warning, err
+}

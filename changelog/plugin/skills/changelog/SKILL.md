@@ -17,7 +17,7 @@ Anything a user of the project can observe, new or changed: a command, option, o
 ## How to write it
 
 - Write the outcome for the user, not the implementation; name no internal package or helper.
-- One entry per change, with its related details, on one line without a list marker.
+- One entry per change, with its related details, on one line without a list marker. A change that asks the user to do several things, such as the steps of a migration, is several changes for this rule: give each step or each separate thing to do its own entry, and keep in an entry only the details of that one change. An entry of more than 400 characters is a sign that it holds more than one.
 - A breaking change starts with `**Breaking:**` and says what the user must change.
 - Kinds: added, changed, deprecated, removed, fixed, security. Use changed, removed and fixed only for behavior an earlier release shipped; behavior new since the last release stays added, however often it changed.
 
@@ -45,6 +45,8 @@ Then change Unreleased. `-` reads the entry from stdin, which avoids shell quoti
 To revise an entry, prefer `--replace ... --with ...` to sending all of it again: the old text must occur exactly once in the entry, as `show --raw` prints it, or nothing changes and the error says how often it was found. An empty `--with` deletes the text. `-` for `--replace`, `--with` or the entry reads it from stdin, for text with backticks; only one of them can. Send the whole entry only when most of it changes, starting from `show --kind=<kind> --entry=<n> --raw`, which prints the text `edit` takes on stdin; an entry with continuation lines or nested content shows them too, and `edit` takes one line only.
 
 `add` and `edit` print the entry as it is now, as `added 3: The search command also…`, and `remove` the one that is gone, as `removed added 3: …`, each cut to one line: the number in it is the one for the next `edit` or `remove`, so `show` is not needed to find it. Use `show --entry` for the whole text.
+
+When `add` or `edit` leaves an entry of more than 400 characters, it prints a warning to stderr and still succeeds with the entry written. Split it: `edit` the entry down to its first change and `add` the others, each its own entry.
 
 Entry numbers are the ones `show` prints and shift after `remove`, so a stale number names another entry. Therefore every `remove` and `edit` requires `--expect <text>`, text the entry must contain, as `show --raw` prints it: without it, or if the entry lacks it, nothing changes and the error shows the entry the number names now. Run `show` again after a `remove`. Then run `changelog check`; it prints nothing when the file is right. Fix a problem it reports by editing the file by hand, then run it again. For an npm package run `changelog check npm` instead: it also reports a version in `package.json` that is not the newest release, which you fix in `package.json`. `changelog init` creates a changelog that does not exist yet.
 
