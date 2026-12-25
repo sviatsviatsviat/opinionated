@@ -18,3 +18,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `install.sh` installs the newest release of `conventional-commits` for Linux or macOS without Go, after it checks the archive against the release's `sha256sums.txt`. `CONVENTIONAL_COMMITS_VERSION` picks a release and `CONVENTIONAL_COMMITS_INSTALL_DIR` the directory.
 - The Claude Code plugin has the skill `conventional-commits`, which tells an agent the format, the types, how to word a subject and a body, and when to add a `BREAKING CHANGE:` footer.
 - `conventional-commits help` shows the two `claude plugin` commands that add the Claude Code plugin to a project, and the README says the same under "Use with Claude Code". The marketplace `opinionated` lists the plugin at the tag `conventional-commits/v0.1.0`.
+- Releases attach binaries for Linux, macOS and Windows, with the licenses of what they contain and a `sha256sums.txt`.
+- A project that has `changelog` updates it to 0.4.0 or later before it adds this plugin: 0.3.0 and earlier move the pin of the marketplace back to their own release when they install their plugin, and that marketplace does not have `conventional-commits`.

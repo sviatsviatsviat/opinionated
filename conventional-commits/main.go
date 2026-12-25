@@ -31,7 +31,7 @@ To give a coding agent the skill that says how to write a message, add the plugi
 	claude plugin marketplace add sviatsviatsviat/opinionated@marketplace/v%[1]d --scope=project
 	claude plugin install conventional-commits@opinionated --scope=project
 
-Skip the first command when the project already uses marketplace/v%[1]d or a newer one: it replaces the pin of the marketplace in .claude/settings.json, an older pin as well as a newer one.
+Everyone on the project runs both. If the project already pins marketplace/v%[1]d or a newer one, write its own pin in the first command, which otherwise replaces it.
 
 Exit codes:
 
