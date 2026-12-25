@@ -46,7 +46,7 @@ func (c Cmd) Run() error {
 func (Cmd) Help() string {
 	return `Print each problem as <file>:<line>: <problem>, and exit 1 when there is any.
 
-The first section must be "## [Unreleased]". Every other must be "## [X.Y.Z] - YYYY-MM-DD", followed by " [YANKED]" when the release was withdrawn, with the v prefix of the oldest release on all of them, have an entry and be older than the section above it. Each ### must be one of Added, Changed, Deprecated, Removed, Fixed and Security, once in a section.
+The first section must be "## [Unreleased]". Every other must be "## [X.Y.Z] - YYYY-MM-DD", followed by " [YANKED]" when the release was withdrawn, with the v prefix of the oldest release on all of them, have an entry and be older than the section above it. Each ### must be one of Added, Changed, Deprecated, Removed, Fixed and Security, once in a section. Under Unreleased, an entry must not repeat another of its kind.
 
 check npm also reports when the version in the package.json next to the changelog is not that of the newest release, as <path of package.json>: <problem>. Before the first release there is nothing to compare.`
 }

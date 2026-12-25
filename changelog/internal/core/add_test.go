@@ -125,3 +125,35 @@ func TestAdd_errors(t *testing.T) {
 		})
 	}
 }
+
+func TestAdd_alreadyThere(t *testing.T) {
+	tests := []struct{ name, source, kind, entry, want string }{
+		{name: "the same text", source: oneAddedFile, kind: kindAdded, entry: "a", want: "the entry is already there as added 1: a"},
+		{name: "the number of the second entry", source: "## [Unreleased]\n\n### Added\n\n- a\n- b\n", kind: kindAdded, entry: " b ", want: "the entry is already there as added 2: b"},
+		{name: "whitespace and continuation lines do not matter", source: "## [Unreleased]\n\n### Added\n\n- one  two\n  three\n", kind: "ADDED", entry: "one two three", want: "the entry is already there as added 1: one two three"},
+		{name: "a second list of the kind", source: "## [Unreleased]\n\n### Added\n\n- a\n\nText.\n\n- b\n", kind: kindAdded, entry: "b", want: "the entry is already there as added 2: b"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, _, err := Add([]byte(tt.source), tt.kind, tt.entry); err == nil || err.Error() != tt.want {
+				t.Fatalf("Add = %q, %v, want error %q", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestAdd_sameTextElsewhere(t *testing.T) {
+	const source = "## [Unreleased]\n\n### Added\n\n- a\n\n### Fixed\n\n- x\n\n## [1.0.0] - 2026-01-02\n\n### Fixed\n\n- f\n"
+	for _, tt := range []struct{ name, kind, entry string }{
+		{name: "another kind", kind: kindFixed, entry: "a"},
+		{name: "a release", kind: kindFixed, entry: "f"},
+		{name: "a longer text", kind: kindAdded, entry: "a b"},
+		{name: "a different case", kind: kindAdded, entry: "A"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, _, err := Add([]byte(source), tt.kind, tt.entry); err != nil {
+				t.Fatalf("Add = %v, want the entry added", err)
+			}
+		})
+	}
+}

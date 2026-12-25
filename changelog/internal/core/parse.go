@@ -23,7 +23,7 @@ func Parse(source []byte) *Changelog {
 		}
 		blocks = append(blocks, block{node: n, end: trimmedEnd(source, next)})
 	}
-	c := &Changelog{}
+	c := &Changelog{source: source}
 	var section *Section
 	var kind *Kind
 	for _, b := range blocks {

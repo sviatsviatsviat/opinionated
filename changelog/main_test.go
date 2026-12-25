@@ -66,6 +66,8 @@ var runCases = []struct {
 	{name: "check passes silently", args: []string{checkCmdName}, files: map[string]string{changelogFile: clean}},
 	{name: "check with findings", args: []string{checkCmdName}, files: map[string]string{changelogFile: "## [1.0.0]\n"}, wantCode: 1,
 		wantOut: "CHANGELOG.md:1: the first section must be \"## [Unreleased]\"\nCHANGELOG.md:1: \"## [1.0.0]\" must be \"## [X.Y.Z] - YYYY-MM-DD\"\n"},
+	{name: "check reports an entry repeated under Unreleased", args: []string{checkCmdName}, files: map[string]string{changelogFile: "## [Unreleased]\n\n### Added\n\n- a\n- a\n"}, wantCode: 1,
+		wantOut: "CHANGELOG.md:6: entry 2 under Added repeats entry 1\n"},
 	{name: "check a file by path", args: []string{fileFlag, docsLog, "check"}, files: map[string]string{docsLog: "## [Unreleased]\n### Added\n### Added\n"}, wantCode: 1,
 		wantOut: "docs/log.md:3: \"### Added\" appears twice in the section\n"},
 	{name: "check a missing file", args: []string{checkCmdName}, wantCode: 1, wantErr: openError},
@@ -158,6 +160,7 @@ const (
 	base      = "## [Unreleased]\n\n### Added\n\n- a\n- b\n\n## [v1.0.0] - 2026-01-02\n\n### Added\n\n- d\n"
 	initFile  = "# Changelog\n\nAll notable changes to this project are documented here.\n\nThe format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).\n\n## [Unreleased]\n"
 	addedKind = "added"
+	withFixed = "## [Unreleased]\n\n### Added\n\n- a\n- b\n\n### Fixed\n\n- x\n\n## [v1.0.0] - 2026-01-02\n\n### Fixed\n\n- b\n"
 	fixedKind = "fixed"
 )
 
@@ -177,6 +180,8 @@ var writeCases = []struct {
 	{name: "add cuts a long entry to one line", args: []string{addCmdName, fixedKind, "-"}, stdin: "`check` no longer fails on a file without a final newline, and names the line.\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- `check` no longer fails on a file without a final newline, and names the line.\n\n## [v1.0.0]", 1), wantOut: "fixed 1: `check` no longer fails on a file without a final newline, and names the…\n"},
 	{name: "remove the last entry of a kind", args: []string{removeCmdName, fixedKind, "1", expectFlag, "c"}, file: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- c\n  d\n\n## [v1.0.0]", 1), wantFile: base, wantOut: "removed fixed 1: c d\n"},
 	{name: "add to a missing --file", args: []string{fileFlag, otherLog, addCmdName, addedKind, "c"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: open log.md:"},
+	{name: "add an entry that is already there", args: []string{addCmdName, addedKind, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the entry is already there as added 2: b\n"},
+	{name: "add the same text to another kind that exists", args: []string{addCmdName, fixedKind, "b"}, file: withFixed, wantFile: strings.Replace(withFixed, "- x\n", "- x\n- b\n", 1), wantOut: "fixed 2: b\n"},
 	{name: editCmdName, args: []string{editCmdName, addedKind, "2", expectFlag, "b", "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1), wantOut: "added 2: B\n"},
 	{name: "edit from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", "-"}, stdin: " A \n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1), wantOut: "added 1: A\n"},
 	{name: "edit a part", args: []string{editCmdName, addedKind, "2", expectFlag, "b", replaceFlag, "b", withFlag, "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1), wantOut: "added 2: B\n"},

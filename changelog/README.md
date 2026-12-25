@@ -44,13 +44,14 @@ changelog search dead links --kind=fixed
 - a first section that is not `## [Unreleased]`;
 - a section heading that is not `## [X.Y.Z] - YYYY-MM-DD` with a SemVer version and a real date, followed by ` [YANKED]` when the release was withdrawn, or that does not use the `v` prefix the oldest release uses;
 - a release without entries, or not older than the release above it;
-- a `###` heading that is not one of Added, Changed, Deprecated, Removed, Fixed and Security, or that repeats in a section.
+- a `###` heading that is not one of Added, Changed, Deprecated, Removed, Fixed and Security, or that repeats in a section;
+- an entry under Unreleased that repeats an earlier entry of its kind, as `entry 3 under Added repeats entry 1`. Releases are not checked, so a published release never starts to fail.
 
 `check npm` is for npm packages: it also reports when the version in the `package.json` next to the changelog is not that of the newest release, as `package.json: <problem>`. Before the first release there is nothing to compare.
 
 `init` creates the changelog with a header and an empty `## [Unreleased]`; an existing file is an error.
 
-`add <kind> <entry>` appends the entry as the last one of its kind under Unreleased, with the list marker of the kind's last entry. The kind is `added`, `changed`, `deprecated`, `removed`, `fixed` or `security`. A missing kind is created in this order, and a missing Unreleased before the first section. The entry is trimmed and must be one line that does not start with a list marker or consist only of `-` or `*`; `-` reads it from stdin, which avoids shell quoting of backticks and lets an entry begin with a dash; as an argument, such an entry needs `--` before it.
+`add <kind> <entry>` appends the entry as the last one of its kind under Unreleased, with the list marker of the kind's last entry. An entry whose text is already under that kind of Unreleased, ignoring line breaks and runs of spaces, is refused with exit 1 and nothing changed, as `the entry is already there as added 1: First entry.`, so a command that is run again does not leave it twice; the same text under another kind, or in a release, is fine. The kind is `added`, `changed`, `deprecated`, `removed`, `fixed` or `security`. A missing kind is created in this order, and a missing Unreleased before the first section. The entry is trimmed and must be one line that does not start with a list marker or consist only of `-` or `*`; `-` reads it from stdin, which avoids shell quoting of backticks and lets an entry begin with a dash; as an argument, such an entry needs `--` before it.
 
 ```sh
 changelog add fixed - <<'ENTRY'

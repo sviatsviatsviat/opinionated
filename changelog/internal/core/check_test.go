@@ -126,6 +126,14 @@ var checkCases = []struct {
 		},
 	},
 	{
+		name:   "an entry repeated under Unreleased, in one kind only",
+		source: lines(unreleasedHeading, "", "### Added", "", "- a", "- b", "- a", "", "Text.", "", "- b", "", "### Fixed", "", "- a", "", "## [v1.0.0] - 2026-01-02", "", "### Added", "", "- a", "- a"),
+		want: []Finding{
+			{Line: 7, Message: "entry 3 under Added repeats entry 1"},
+			{Line: 11, Message: "entry 4 under Added repeats entry 2"},
+		},
+	},
+	{
 		name:   "CRLF line ends and no final newline",
 		source: strings.Join([]string{unreleasedHeading, "## [1.0.0] - 2026-01-02", "### Added", "* a"}, "\r\n"),
 	},

@@ -25,6 +25,13 @@ func Add(source []byte, kind, entry string) ([]byte, int, error) {
 		return verifiedAt(addSection(source, changelog, fmt.Sprintf("## [Unreleased]%[1]s%[1]s%[2]s", nl, block), nl), slices.Insert(want, 0, "[Unreleased]|"), name, 1, entry)
 	}
 	if i := slices.IndexFunc(section.Kinds, func(k Kind) bool { return strings.EqualFold(k.Name, name) }); i >= 0 {
+		if n := repeated(source, section.Kinds[i], entry); n > 0 {
+			existing, err := Summary(source, name, n)
+			if err != nil {
+				return nil, 0, err
+			}
+			return nil, 0, fmt.Errorf("the entry is already there as %s", existing)
+		}
 		return verifiedAt(addEntry(source, section.Kinds[i], entry, nl), want, name, len(section.Kinds[i].Entries)+1, entry)
 	}
 	later := func(k Kind) bool {

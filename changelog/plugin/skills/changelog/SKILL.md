@@ -31,7 +31,7 @@ First look for an entry to extend instead of adding a second one:
     changelog search dead links    # Unreleased and all releases; matches words and typos, not meaning
     changelog show v1.2.0 --raw    # another release, as written
 
-Then change Unreleased. `-` reads the entry from stdin, which avoids shell quoting and lets an entry start with a dash:
+Then change Unreleased. `-` reads the entry from stdin, which avoids shell quoting and lets an entry start with a dash. `add` refuses an entry that is already under that kind of Unreleased and names the existing one, so do not repeat a command: extend that entry with `edit`.
 
     changelog add fixed - <<'ENTRY'
     `check` no longer fails on a file without a final newline.

@@ -15,6 +15,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - **Breaking:** every `edit` and `remove` requires `--expect <text>`, text the entry must contain, as written in the file. A number that shifted after an earlier removal used to change or remove another entry and exit 0; now the command fails, changes nothing and shows the entry the number names. Add `--expect` with a distinctive part of the entry to every such call, `edit --replace` included.
 - `add` and `edit` print the entry as it is now, as `<kind> <n>: <text>`, and `remove` the one that is gone, as `removed <kind> <n>: <text>`, on stdout. The text is on one line, cut to 72 characters with `…`, and `n` is the number for the next `edit` or `remove`, so `show` is not needed to find it. These commands printed nothing before: a script that expects empty output from them must change.
+- **Breaking:** `check` reports an entry under Unreleased that repeats an earlier entry of its kind, as `entry 2 under Added repeats entry 1`, so a file with such a repeat now fails. Remove the repeat with `remove`; releases are not checked.
+
+### Fixed
+
+- `add` refuses an entry whose text is already under the same kind of Unreleased, exits 1, changes nothing and names the existing one, as `the entry is already there as added 1: First entry.`. It used to add it again, so a command that was run twice left the entry twice. The same text under another kind or in a release is still accepted.
 
 ## [v0.2.1] - 2026-12-24
 
