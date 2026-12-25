@@ -12,6 +12,7 @@ import (
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/helpcmd"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/list"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/newcmd"
+	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/search"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/show"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/commands/version"
 	"github.com/sviatsviatsviat/opinionated/adr/internal/core"
@@ -28,6 +29,7 @@ Typical use:
 	adr new "Store sessions in files"  create the next record from the template
 	adr list                           list the records
 	adr show 2                         print what was decided in ADR-0002
+	adr search sessions files          find the sections that answer a question
 	adr check                          print each problem of the records
 	adr check --dir=docs/adr           the same, for records kept elsewhere
 	adr check git origin/main          also warn of the records the branch changed
@@ -45,6 +47,7 @@ type app struct {
 	New     newcmd.Cmd    `cmd:"" help:"create the next record from the template"`
 	List    list.Cmd      `cmd:"" help:"list the records"`
 	Show    show.Cmd      `cmd:"" help:"print a record"`
+	Search  search.Cmd    `cmd:"" help:"find sections of records by words"`
 	Check   check.Cmd     `cmd:"" help:"check the records"`
 	Version version.Cmd   `cmd:"" help:"print the version of adr"`
 	Help    helpcmd.Cmd   `cmd:"" help:"explain a command"`
@@ -83,6 +86,7 @@ func run(args []string, env environment) int {
 	a.New.Deps = newcmd.Deps{Read: read, Path: path, Create: func(name string, data []byte) error { return a.Dir.Create(name, data) }, Template: template.Text, Stdout: env.stdout}
 	a.List.Deps = list.Deps{Read: read, Path: path, Stdout: env.stdout}
 	a.Show.Deps = show.Deps{Read: read, Stdout: env.stdout}
+	a.Search.Deps = search.Deps{Read: read, Stdout: env.stdout}
 	a.Version.Deps = version.Deps{Stdout: env.stdout, Version: func() (string, error) { return manifest.Version(pluginManifest) }}
 	parser := kong.Must(a,
 		kong.Name("adr"),

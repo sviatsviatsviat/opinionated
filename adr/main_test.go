@@ -401,14 +401,7 @@ func TestList(t *testing.T) {
 
 func TestShow(t *testing.T) {
 	duplicate := map[string]string{firstFile: record, "docs/decisions/0001-other.md": record}
-	tests := []struct {
-		name       string
-		files      map[string]string
-		args       []string
-		wantOut    string
-		wantErr    string
-		wantStatus int
-	}{
+	tests := []runCase{
 		{name: "short form, the number as 1", files: map[string]string{firstFile: record}, args: []string{showCmd, "1"},
 			wantOut: titleLine + outcomeStart},
 		{name: "no consequences to show", files: map[string]string{firstFile: record}, args: []string{showCmd, "1", "--section=consequences"}, wantStatus: 1,
@@ -428,11 +421,7 @@ func TestShow(t *testing.T) {
 		{name: "not a number", args: []string{showCmd, "first"}, wantStatus: 1,
 			wantErr: "adr: error: \"first\" is not the number of a record: write it as 2, 0002 or ADR-0002\n"},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			expectRun(t, tt.files, tt.args, tt.wantOut, tt.wantErr, tt.wantStatus)
-		})
-	}
+	expectRuns(t, tests)
 }
 
 func expectRun(t *testing.T, files map[string]string, args []string, wantOut, wantErr string, wantStatus int) {
@@ -460,5 +449,152 @@ func TestCRLFRecords(t *testing.T) {
 	}
 	if stdout, _, _ := runAt(t, dir, showCmd, "1", "--full"); !strings.HasPrefix(stdout, "# Store sessions in files\r\n\r\nsuperseded by 0002\r\n\r\n## Context") {
 		t.Fatalf("show --full printed %q", stdout)
+	}
+}
+
+const (
+	searchCmd    = "search"
+	sessionsFile = "docs/decisions/0001-sessions.md"
+	restartLine  = "0001 consequences: Store sessions in files\n"
+)
+
+func searchRecord(title, context, outcome, consequences string) string {
+	r := strings.NewReplacer(
+		"# Store sessions in files", "# "+title,
+		"Where do sessions live?", context,
+		"nothing has to run.\n", fmt.Sprintf("%s.\n\n### Consequences\n\n%s\n", outcome, consequences),
+	)
+	return r.Replace(record)
+}
+
+var searchFiles = map[string]string{
+	sessionsFile:                   searchRecord("Store sessions in files", "Where do sessions live?", "nothing has to run", "Sessions survive a restart."),
+	"docs/decisions/0002-lint.md":  searchRecord("Report exemptions as warnings", "Exemptions hide problems.", "they stay visible", "Every exemption is reported as a warning of a check."),
+	"docs/decisions/0003-cache.md": searchRecord("Cache results", "Builds are slow.", "it is fast", "Stale results are possible."),
+}
+
+func TestSearch(t *testing.T) {
+	tests := []runCase{
+		{name: "word endings, the section that has the words first", files: searchFiles, args: []string{searchCmd, "exempting", "warnings"},
+			wantOut: "0002 consequences: Report exemptions as warnings\n0002 outcome: Report exemptions as warnings\n0002 context: Report exemptions as warnings\n"},
+		{name: "a typo", files: searchFiles, args: []string{searchCmd, "restrat"},
+			wantOut: restartLine},
+		{name: "a word only in a title leads to the outcome", files: searchFiles, args: []string{searchCmd, "cache"},
+			wantOut: "0003 outcome: Cache results\n"},
+		{name: "a limit", files: searchFiles, args: []string{searchCmd, "exemptions", "--limit=2"},
+			wantOut: "0002 context: Report exemptions as warnings\n0002 consequences: Report exemptions as warnings\n"},
+		{name: "limit zero", files: searchFiles, args: []string{searchCmd, "queried", "--limit=0"}, wantStatus: 1,
+			wantErr: "adr: error: --limit must be at least 1\n"},
+		{name: "no match", files: searchFiles, args: []string{searchCmd, "zebra"}},
+		{name: "no records", args: []string{searchCmd, "sessions"}},
+		{name: "an empty query", files: searchFiles, args: []string{searchCmd, "the"}, wantStatus: 1,
+			wantErr: "adr: error: the query has no searchable words\n"},
+		{name: "a directory of records of another name", files: map[string]string{"records/0001-x.md": searchFiles[sessionsFile]}, args: []string{"--dir=records", searchCmd, "restart"},
+			wantOut: restartLine},
+	}
+	expectRuns(t, tests)
+}
+
+type runCase struct {
+	name       string
+	files      map[string]string
+	args       []string
+	wantOut    string
+	wantErr    string
+	wantStatus int
+}
+
+func expectRuns(t *testing.T, tests []runCase) {
+	t.Helper()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			expectRun(t, tt.files, tt.args, tt.wantOut, tt.wantErr, tt.wantStatus)
+		})
+	}
+}
+
+func TestSearch_severalSectionsMatch(t *testing.T) {
+	stdout, _, _ := runIn(t, searchFiles, searchCmd, "queried", "--limit=100")
+	got := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n")
+	slices.Sort(got)
+	want := []string{"0001 arguments: Store sessions in files", "0002 arguments: Report exemptions as warnings", "0003 arguments: Cache results"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("printed %q, want the arguments of each record %q", got, want)
+	}
+}
+
+func TestSearch_skipsAndReadsWhatCanBeRead(t *testing.T) {
+	files := map[string]string{
+		sessionsFile:                      searchRecord("Store sessions in files", "Where do sessions live?", "nothing has to run", "Sessions survive."),
+		"docs/decisions/notes.md":         searchRecord("Sessions notes", "Sessions here.", "sessions", "Sessions."),
+		"docs/decisions/0004-nameless.md": "no title, but sessions\n",
+		"docs/decisions/0005-broken.md":   strings.Replace(searchRecord("Broken sessions", "A.", "b", "c"), "## Considered Options", "## Considered options", 1),
+		"docs/decisions/0006-sess.md":     "# Sessions only in the title\n",
+	}
+	stdout, stderr, code := runIn(t, files, searchCmd, "sessions", "--limit=100")
+	got := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n")
+	for _, line := range got {
+		if strings.Contains(line, "notes") || strings.HasPrefix(line, "0004") || strings.HasPrefix(line, "0006") {
+			t.Errorf("a record without a section or a stray file is listed: %q", line)
+		}
+	}
+	for _, want := range []string{"0001 context: Store sessions in files", "0005 outcome: Broken sessions"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("%q is missing from %q", want, got)
+		}
+	}
+	if slices.ContainsFunc(got, func(l string) bool { return strings.HasPrefix(l, "0005 options") }) {
+		t.Errorf("the missing section is listed: %q", got)
+	}
+	if stderr != "" || code != 0 {
+		t.Fatalf("stderr %q, exit %d", stderr, code)
+	}
+}
+
+func TestSearch_everyLineLeadsToShow(t *testing.T) {
+	dir := t.TempDir()
+	populate(t, dir, searchFiles)
+	dir = filepath.Join(dir, "docs/decisions")
+	stdout, _, code := runAt(t, dir, "--dir=.", searchCmd, "results exemptions sessions queried restart", "--limit=100")
+	if code != 0 || stdout == "" {
+		t.Fatalf("search printed %q, exit %d", stdout, code)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(stdout, "\n"), "\n") {
+		head, _, _ := strings.Cut(line, ":")
+		number, section, _ := strings.Cut(head, " ")
+		shown, stderr, code := runAt(t, dir, "--dir=.", "show", number, "--section="+section)
+		if code != 0 || stderr != "" || shown == "" {
+			t.Errorf("%q does not lead to show: %q, %q, exit %d", line, shown, stderr, code)
+		}
+	}
+}
+
+func TestSearch_recordWithoutTitleOrOutcome(t *testing.T) {
+	untitled := strings.Replace(searchRecord("x", "Zebras here.", "y", "z"), "# x\n", "", 1)
+	noOutcome := "# Quokka habits\n\n## Context and Problem Statement\n\nWhere?\n\n## Considered Options\n\n- A\n- B\n"
+	files := map[string]string{"docs/decisions/0004-nameless.md": untitled, "docs/decisions/0005-quokka.md": noOutcome}
+	expectRuns(t, []runCase{
+		{name: "no title is printed by the file name", files: files, args: []string{searchCmd, "zebras"}, wantOut: "0004 context: 0004-nameless.md\n"},
+		{name: "the file name is not searched", files: files, args: []string{searchCmd, "nameless"}},
+		{name: "a title with no outcome goes with the first section", files: files, args: []string{searchCmd, "quokka"}, wantOut: "0005 context: Quokka habits\n"},
+	})
+}
+
+func TestSearch_crlfRecords(t *testing.T) {
+	files := map[string]string{sessionsFile: strings.ReplaceAll(searchFiles[sessionsFile], "\n", "\r\n")}
+	expectRuns(t, []runCase{
+		{name: "a title ends at the line ending", files: files, args: []string{searchCmd, "restart"}, wantOut: restartLine},
+		{name: "a title word", files: files, args: []string{searchCmd, "store"}, wantOut: "0001 outcome: Store sessions in files\n"},
+	})
+}
+
+func TestSearch_twoFilesWithOneNumber(t *testing.T) {
+	files := map[string]string{
+		"docs/decisions/0001-a.md": searchRecord("Alpha", "Zebras.", "x", "y"),
+		"docs/decisions/0001-b.md": searchRecord("Beta", "Zebras.", "x", "y"),
+	}
+	stdout, stderr, code := runIn(t, files, searchCmd, "zebras")
+	if want := "0001 context: Alpha\n0001 context: Beta\n"; stdout != want || stderr != "" || code != 0 {
+		t.Fatalf("stdout = %q, stderr = %q, exit %d; want %q", stdout, stderr, code, want)
 	}
 }

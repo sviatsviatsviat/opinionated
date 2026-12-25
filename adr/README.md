@@ -31,6 +31,15 @@ $ adr list
 
 `show <number>` prints a record as written in the file. By default that is the title, `superseded by 0003` where a newer record replaces it, and the `## Decision Outcome` with its `### Consequences`: what was decided, without the context, the options and their arguments. `--section=<names>` prints only the sections you name, separated by commas: `context`, `options` (the list of considered options), `outcome`, `consequences` (the `### Consequences` of the outcome with what follows it, which `outcome` leaves out) or `arguments` (the pros and cons of each option). `--section` begins with the `superseded by` line where it applies. `--full` prints the file as written, with the `superseded by` line under the title where it applies (on top when the record has no title); a record that nothing supersedes is printed exactly as written. It is an error when there is no record with the number, when two files have it (both are named), and when the record lacks a section you asked for.
 
+`search <query>...` finds sections of the records by words and prints one line for each, best first: `<number> <section>: <title>`, with the names that `show --section` takes, so that a line leads to the next command. `--limit=<n>` sets the most lines, 10 by default and at least 1. Matching ignores case, stop words and word endings, and rarer words rank higher; a word that no section has matches its nearest spellings, within one edit for words of 4 to 6 letters and two for 7 or more, where swapping neighbouring letters is one edit, and a word with a digit matches exactly. The title of a record is matched with its outcome, or with its first section when it has no outcome; a record without a title is printed by its file name, and a record has no lines for the sections it lacks. Equal matches are in the order of the records. A file that is not named `NNNN-title-with-dashes.md` is left out, a record with problems is searched as far as it can be read, and a number that two files have is printed for both, where `show` then fails. No match prints nothing and exits 0; a query without searchable words is an error.
+
+```console
+$ adr search exemptions warnings
+0002 outcome: Report exemptions as warnings of a check
+0002 consequences: Report exemptions as warnings of a check
+$ adr show 0002 --section=consequences
+```
+
 `check` prints each problem as `<file>:<line>: <problem>` and exits 1 when there is any; it prints nothing when all is right or there are no records. It needs no git. A problem of a file name or of the numbering has no line, and one of the whole record is on line 1. A record is a file named `NNNN-title-with-dashes.md`; a directory, a link and a file of another name are reported. It reports:
 
 - a number that two files have, and a number below the highest one that no file has;
