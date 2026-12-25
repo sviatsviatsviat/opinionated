@@ -28,7 +28,7 @@ func Replace(source []byte, kind string, n int, old, with string) ([]byte, error
 	}
 	text := e.Text(source)
 	if found := strings.Count(text, old); found != 1 {
-		return nil, fmt.Errorf("the text to replace %q was found %d times in entry %d under %s, want exactly once", old, found, n, k.Name)
+		return nil, fmt.Errorf("the text to replace %q was found %d times in entry %d under %s, want exactly once; the entry is: %s", old, found, n, k.Name, text)
 	}
 	return Edit(source, kind, n, strings.Replace(text, old, with, 1))
 }

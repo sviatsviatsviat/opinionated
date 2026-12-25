@@ -57,15 +57,15 @@ changelog add fixed - <<'ENTRY'
 ENTRY
 ```
 
-`edit <kind> <n> <entry>` replaces the text of entry `n` of the kind under Unreleased, its continuation lines and nested content included; `n` is the number `show` prints, and the marker stays. `edit <kind> <n> --replace <old> --with <new>` replaces only a part: `<old>` must occur exactly once in the entry as written in the file, otherwise nothing changes and the error says how often it was found; an empty `--with` deletes it, and the result follows the rules of an entry. `-` reads the entry, `--replace` or `--with` from stdin, but only one of them, as stdin is one text; the line break that ends it is dropped.
+`edit <kind> <n> --expect <text> <entry>` replaces the text of entry `n` of the kind under Unreleased, its continuation lines and nested content included; `n` is the number `show` prints, and the marker stays. Numbers shift after a removal, so a stale one names another entry: `--expect <text>` is required on `edit` in every form and on `remove`, and the entry must contain the text as written in the file, otherwise nothing changes and the error shows the entry the number names now. Without `--expect` the call fails the same way, and `--expect -` is an error, as the text is not read from stdin. `edit <kind> <n> --expect <text> --replace <old> --with <new>` replaces only a part: `<old>` must occur exactly once in the entry as written in the file, otherwise nothing changes and the error says how often it was found and shows the entry the number names; an empty `--with` deletes it, and the result follows the rules of an entry. `-` reads the entry, `--replace` or `--with` from stdin, but only one of them, as stdin is one text; the line break that ends it is dropped.
 
 ```sh
-changelog edit added 3 --replace 'old `text`' --with - <<'NEW'
+changelog edit added 3 --expect 'old' --replace 'old `text`' --with - <<'NEW'
 new `text`
 NEW
 ```
 
-`remove <kind> <n>` removes entry `n`, and the kind's heading with the last entry unless other content is under it. `edit` and `remove` work on Unreleased only.
+`remove <kind> <n> --expect <text>` removes entry `n`, and the kind's heading with the last entry unless other content is under it, only if the entry contains the text, as `edit` does. `edit` and `remove` work on Unreleased only.
 
 `release <version>` inserts `## [<version>] - <today>` under the Unreleased heading, so the entries become that release and an empty Unreleased stays above it. The version must be SemVer, written with the `v` prefix the oldest release has or lacks, and newer than the newest release. Unreleased must have entries, and the section below it a valid release heading. The link definitions at the end of the file are not updated.
 
