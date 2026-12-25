@@ -11,9 +11,9 @@ func TestCommandsKeepTheFileClean(t *testing.T) {
 		name string
 		run  func([]byte) ([]byte, error)
 	}{
-		{"add to an existing kind", func(s []byte) ([]byte, error) { return Add(s, kindAdded, "x") }},
-		{"add a new kind", func(s []byte) ([]byte, error) { return Add(s, "security", "x") }},
-		{"add a kind between", func(s []byte) ([]byte, error) { return Add(s, "changed", "x") }},
+		{"add to an existing kind", func(s []byte) ([]byte, error) { got, _, err := Add(s, kindAdded, "x"); return got, err }},
+		{"add a new kind", func(s []byte) ([]byte, error) { got, _, err := Add(s, "security", "x"); return got, err }},
+		{"add a kind between", func(s []byte) ([]byte, error) { got, _, err := Add(s, "changed", "x"); return got, err }},
 		{"edit", func(s []byte) ([]byte, error) { return Edit(s, kindFixed, 1, "x") }},
 		{"remove an entry", func(s []byte) ([]byte, error) { return Remove(s, kindAdded, 1) }},
 		{"remove a kind", func(s []byte) ([]byte, error) { return Remove(s, kindFixed, 1) }},

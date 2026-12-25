@@ -32,9 +32,7 @@ func (c Cmd) Run() error {
 		if err != nil {
 			return err
 		}
-		return c.Changelog.Change(core.Guarded(c.Kind, c.N, c.Expect, func(source []byte) ([]byte, error) {
-			return core.Edit(source, c.Kind, c.N, entry)
-		}))
+		return c.change(func(source []byte) ([]byte, error) { return core.Edit(source, c.Kind, c.N, entry) })
 	case *c.Replace == "-" && *c.With == "-":
 		return fmt.Errorf("--replace and --with cannot both read stdin")
 	}
@@ -52,9 +50,24 @@ func (c Cmd) Run() error {
 	if *c.With == "-" {
 		with = trimLineEnd(with)
 	}
-	return c.Changelog.Change(core.Guarded(c.Kind, c.N, c.Expect, func(source []byte) ([]byte, error) {
-		return core.Replace(source, c.Kind, c.N, old, with)
+	return c.change(func(source []byte) ([]byte, error) { return core.Replace(source, c.Kind, c.N, old, with) })
+}
+
+func (c Cmd) change(edit func(source []byte) ([]byte, error)) error {
+	var line string
+	err := c.Changelog.Change(core.Guarded(c.Kind, c.N, c.Expect, func(source []byte) ([]byte, error) {
+		changed, err := edit(source)
+		if err != nil {
+			return nil, err
+		}
+		line, err = core.Summary(changed, c.Kind, c.N)
+		return changed, err
 	}))
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(c.Stdout, line)
+	return err
 }
 
 func trimLineEnd(s string) string {
@@ -66,5 +79,5 @@ func trimLineEnd(s string) string {
 func (Cmd) Help() string {
 	return `Revise entry n of a kind under Unreleased. --replace with --with changes only a part of it and is the way to revise an entry; <entry> replaces all of its text, continuation lines and nested content with it, for when most of it changes. The list marker stays.
 
-The --replace text must occur exactly once in the entry as written in the file, or nothing changes and the error says how often it was found. An empty --with deletes it. Numbers shift after a removal, so --expect is required: text the entry must contain, as written in the file, or nothing changes and the error shows the entry the number names now. The entry, --replace and --with can be -, to read it from stdin, but only one of them. Only Unreleased can be edited. The result follows the rules of add.`
+The --replace text must occur exactly once in the entry as written in the file, or nothing changes and the error says how often it was found. An empty --with deletes it. Numbers shift after a removal, so --expect is required: text the entry must contain, as written in the file, or nothing changes and the error shows the entry the number names now. The entry, --replace and --with can be -, to read it from stdin, but only one of them. Only Unreleased can be edited. The result follows the rules of add, and is printed with its number, such as "added 3: text", cut to one line.`
 }

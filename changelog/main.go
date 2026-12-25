@@ -100,9 +100,9 @@ func run(args []string, env environment) int {
 	a.Show.Deps = show.Deps{Changelog: &a.File, Stdout: env.stdout}
 	a.Search.Deps = search.Deps{Changelog: &a.File, Stdout: env.stdout}
 	a.Check.Deps = check.Deps{Changelog: &a.File, Stdout: env.stdout, NpmVersion: func() (string, string, error) { return npm.Version(filepath.Dir(a.File.Path())) }, Fail: func() { failed = true }}
-	a.Add.Deps = add.Deps{ChangeEntry: changeEntry}
-	a.Edit.Deps = edit.Deps{Changelog: &a.File, Text: text}
-	a.Remove.Deps = remove.Deps{Changelog: &a.File}
+	a.Add.Deps = add.Deps{ChangeEntry: changeEntry, Stdout: env.stdout}
+	a.Edit.Deps = edit.Deps{Changelog: &a.File, Text: text, Stdout: env.stdout}
+	a.Remove.Deps = remove.Deps{Changelog: &a.File, Stdout: env.stdout}
 	a.Release.Deps = release.Deps{Changelog: &a.File, Now: env.now}
 	a.Yank.Deps = yank.Deps{Changelog: &a.File}
 	plugin := claude.Plugin{Run: env.claude, Manifest: pluginManifest}

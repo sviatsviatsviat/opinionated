@@ -7,14 +7,14 @@ import (
 	"strings"
 )
 
-// Add appends entry as the last of kind under Unreleased, creating the kind in the canonical order and the section when missing.
-func Add(source []byte, kind, entry string) ([]byte, error) {
+// Add appends entry as the last of kind under Unreleased, creating the kind in the canonical order and the section when missing, and returns the new entry's number.
+func Add(source []byte, kind, entry string) ([]byte, int, error) {
 	name, rank, err := canonicalKind(kind)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if entry, err = checkEntry(entry); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	changelog := Parse(source)
 	nl := newline(source)
@@ -22,19 +22,19 @@ func Add(source []byte, kind, entry string) ([]byte, error) {
 	want := outline(source, -1)
 	section, ok := changelog.Find("unreleased")
 	if !ok {
-		return verified(addSection(source, changelog, fmt.Sprintf("## [Unreleased]%[1]s%[1]s%[2]s", nl, block), nl), slices.Insert(want, 0, "[Unreleased]|"), name, 1, entry)
+		return verifiedAt(addSection(source, changelog, fmt.Sprintf("## [Unreleased]%[1]s%[1]s%[2]s", nl, block), nl), slices.Insert(want, 0, "[Unreleased]|"), name, 1, entry)
 	}
 	if i := slices.IndexFunc(section.Kinds, func(k Kind) bool { return strings.EqualFold(k.Name, name) }); i >= 0 {
-		return verified(addEntry(source, section.Kinds[i], entry, nl), want, name, len(section.Kinds[i].Entries)+1, entry)
+		return verifiedAt(addEntry(source, section.Kinds[i], entry, nl), want, name, len(section.Kinds[i].Entries)+1, entry)
 	}
 	later := func(k Kind) bool {
 		_, r, err := canonicalKind(k.Name)
 		return err == nil && r > rank
 	}
 	if i := slices.IndexFunc(section.Kinds, later); i >= 0 {
-		return verified(splice(source, section.Kinds[i].start, section.Kinds[i].start, fmt.Sprintf("%[2]s%[1]s%[1]s", nl, block), nl, 0), want, name, 1, entry)
+		return verifiedAt(splice(source, section.Kinds[i].start, section.Kinds[i].start, fmt.Sprintf("%[2]s%[1]s%[1]s", nl, block), nl, 0), want, name, 1, entry)
 	}
-	return verified(splice(source, section.end, section.end, fmt.Sprintf("%[1]s%[1]s%[2]s", nl, block), nl, 0), want, name, 1, entry)
+	return verifiedAt(splice(source, section.end, section.end, fmt.Sprintf("%[1]s%[1]s%[2]s", nl, block), nl, 0), want, name, 1, entry)
 }
 
 func addEntry(source []byte, kind Kind, entry, nl string) []byte {
@@ -63,4 +63,12 @@ func addSection(source []byte, changelog *Changelog, section, nl string) []byte 
 		return splice(source, 0, 0, fmt.Sprintf("%s%s", section, nl), nl, 0)
 	}
 	return splice(source, changelog.end, changelog.end, fmt.Sprintf("%[1]s%[1]s%[2]s", nl, section), nl, 0)
+}
+
+func verifiedAt(changed []byte, want []string, kind string, n int, entry string) ([]byte, int, error) {
+	changed, err := verified(changed, want, kind, n, entry)
+	if err != nil {
+		return nil, 0, err
+	}
+	return changed, n, nil
 }
