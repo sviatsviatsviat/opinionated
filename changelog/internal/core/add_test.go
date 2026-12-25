@@ -1,6 +1,9 @@
 package core
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const (
 	kindAdded          = "added"
@@ -72,9 +75,12 @@ var addCases = []struct {
 func TestAdd(t *testing.T) {
 	for _, tt := range addCases {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Add([]byte(tt.source), tt.kind, tt.entry)
+			got, n, err := Add([]byte(tt.source), tt.kind, tt.entry)
 			if err != nil || string(got) != tt.want {
 				t.Fatalf("Add = %q, %v, want %q", got, err, tt.want)
+			}
+			if line, err := Summary(got, tt.kind, n); err != nil || !strings.HasSuffix(line, ": "+strings.TrimSpace(tt.entry)) {
+				t.Errorf("Summary of the new entry %d = %q, %v, want it to end with %q", n, line, err, strings.TrimSpace(tt.entry))
 			}
 		})
 	}
@@ -93,7 +99,7 @@ func TestAdd_hiddenEntry(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got, err := Add([]byte(tt.source), tt.kind, "new"); err == nil || err.Error() != tt.want {
+			if got, _, err := Add([]byte(tt.source), tt.kind, "new"); err == nil || err.Error() != tt.want {
 				t.Fatalf("Add = %q, %v, want error %q", got, err, tt.want)
 			}
 		})
@@ -113,7 +119,7 @@ func TestAdd_errors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got, err := Add([]byte(oneAddedFile), tt.kind, tt.entry); err == nil || err.Error() != tt.want {
+			if got, _, err := Add([]byte(oneAddedFile), tt.kind, tt.entry); err == nil || err.Error() != tt.want {
 				t.Fatalf("Add = %q, %v, want error %q", got, err, tt.want)
 			}
 		})

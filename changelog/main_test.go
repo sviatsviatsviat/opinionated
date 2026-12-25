@@ -169,18 +169,21 @@ var writeCases = []struct {
 	wantFile string
 	empty    bool
 	wantCode int
+	wantOut  string
 	wantErr  string
 }{
-	{name: addCmdName, args: []string{addCmdName, addedKind, "c"}, file: base, wantFile: strings.Replace(base, "- b\n", "- b\n- c\n", 1)},
-	{name: "add from stdin", args: []string{addCmdName, fixedKind, "-"}, stdin: "uses `x`\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- uses `x`\n\n## [v1.0.0]", 1)},
+	{name: addCmdName, args: []string{addCmdName, addedKind, "c"}, file: base, wantFile: strings.Replace(base, "- b\n", "- b\n- c\n", 1), wantOut: "added 3: c\n"},
+	{name: "add from stdin", args: []string{addCmdName, fixedKind, "-"}, stdin: "uses `x`\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- uses `x`\n\n## [v1.0.0]", 1), wantOut: "fixed 1: uses `x`\n"},
+	{name: "add cuts a long entry to one line", args: []string{addCmdName, fixedKind, "-"}, stdin: "`check` no longer fails on a file without a final newline, and names the line.\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- `check` no longer fails on a file without a final newline, and names the line.\n\n## [v1.0.0]", 1), wantOut: "fixed 1: `check` no longer fails on a file without a final newline, and names the…\n"},
+	{name: "remove the last entry of a kind", args: []string{removeCmdName, fixedKind, "1", expectFlag, "c"}, file: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- c\n  d\n\n## [v1.0.0]", 1), wantFile: base, wantOut: "removed fixed 1: c d\n"},
 	{name: "add to a missing --file", args: []string{fileFlag, otherLog, addCmdName, addedKind, "c"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: open log.md:"},
-	{name: editCmdName, args: []string{editCmdName, addedKind, "2", expectFlag, "b", "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1)},
-	{name: "edit from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", "-"}, stdin: " A \n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1)},
-	{name: "edit a part", args: []string{editCmdName, addedKind, "2", expectFlag, "b", replaceFlag, "b", withFlag, "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1)},
-	{name: "edit a part and delete it", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "a ", withFlag, ""}, file: "## [Unreleased]\n\n### Added\n\n- a b\n", wantFile: "## [Unreleased]\n\n### Added\n\n- b\n"},
+	{name: editCmdName, args: []string{editCmdName, addedKind, "2", expectFlag, "b", "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1), wantOut: "added 2: B\n"},
+	{name: "edit from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", "-"}, stdin: " A \n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1), wantOut: "added 1: A\n"},
+	{name: "edit a part", args: []string{editCmdName, addedKind, "2", expectFlag, "b", replaceFlag, "b", withFlag, "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1), wantOut: "added 2: B\n"},
+	{name: "edit a part and delete it", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "a ", withFlag, ""}, file: "## [Unreleased]\n\n### Added\n\n- a b\n", wantFile: "## [Unreleased]\n\n### Added\n\n- b\n", wantOut: "added 1: b\n"},
 	{name: "edit a part that deletes the whole entry", args: []string{editCmdName, addedKind, "2", expectFlag, "b", replaceFlag, "b", withFlag, ""}, file: base, wantFile: base, wantCode: 1, wantErr: emptyEntryError},
-	{name: "edit a part with the text from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "a", withFlag, "-"}, stdin: "`A`\n", file: base, wantFile: strings.Replace(base, "- a", "- `A`", 1)},
-	{name: "edit a part found by stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "-", withFlag, "A"}, stdin: "a\n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1)},
+	{name: "edit a part with the text from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "a", withFlag, "-"}, stdin: "`A`\n", file: base, wantFile: strings.Replace(base, "- a", "- `A`", 1), wantOut: "added 1: `A`\n"},
+	{name: "edit a part found by stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "-", withFlag, "A"}, stdin: "a\n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1), wantOut: "added 1: A\n"},
 	{name: "edit a part with both from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "-", withFlag, "-"}, stdin: "a", file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: --replace and --with cannot both read stdin"},
 	{name: "edit a part that is missing", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "z", withFlag, "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the text to replace \"z\" was found 0 times in entry 1 under Added, want exactly once; the entry is: a"},
 	{name: "edit a part without --with", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "a"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error:"},
@@ -189,8 +192,8 @@ var writeCases = []struct {
 	{name: "edit with an empty entry", args: []string{editCmdName, addedKind, "1", expectFlag, "a", ""}, file: base, wantFile: base, wantCode: 1, wantErr: emptyEntryError},
 	{name: "edit with an empty --replace and --with", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "", withFlag, ""}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the text to replace is empty"},
 	{name: "edit without an entry", args: []string{editCmdName, addedKind, "1"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: expected <entry> or --replace with --with"},
-	{name: removeCmdName, args: []string{removeCmdName, addedKind, "1", expectFlag, "a"}, file: base, wantFile: strings.Replace(base, "- a\n", "", 1)},
-	{name: "remove an entry that holds the expected text", args: []string{removeCmdName, addedKind, "1", expectFlag, "a"}, file: base, wantFile: strings.Replace(base, "- a\n", "", 1)},
+	{name: removeCmdName, args: []string{removeCmdName, addedKind, "1", expectFlag, "a"}, file: base, wantFile: strings.Replace(base, "- a\n", "", 1), wantOut: "removed added 1: a\n"},
+	{name: "remove an entry that holds the expected text", args: []string{removeCmdName, addedKind, "1", expectFlag, "a"}, file: base, wantFile: strings.Replace(base, "- a\n", "", 1), wantOut: "removed added 1: a\n"},
 	{name: "remove an entry that is not the expected one", args: []string{removeCmdName, addedKind, "1", expectFlag, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: notBError},
 	{name: "remove with an empty --expect", args: []string{removeCmdName, addedKind, "1", expectFlag, ""}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the text to expect is empty"},
 	{name: "remove with --expect from stdin", args: []string{removeCmdName, addedKind, "1", expectFlag, "-"}, stdin: "a", file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: --expect does not read stdin"},
@@ -199,7 +202,7 @@ var writeCases = []struct {
 	{name: "edit with an entry that is not the expected one", args: []string{editCmdName, addedKind, "1", expectFlag, "b", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: notBError},
 	{name: "edit with --expect from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "-", "x"}, stdin: "a", file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: --expect does not read stdin"},
 	{name: "edit a part that is not the expected entry", args: []string{editCmdName, addedKind, "1", replaceFlag, "a", withFlag, "x", expectFlag, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: notBError},
-	{name: "edit a part with --expect", args: []string{editCmdName, addedKind, "1", replaceFlag, "a", withFlag, "x", expectFlag, "a"}, file: base, wantFile: strings.Replace(base, "- a", "- x", 1)},
+	{name: "edit a part with --expect", args: []string{editCmdName, addedKind, "1", replaceFlag, "a", withFlag, "x", expectFlag, "a"}, file: base, wantFile: strings.Replace(base, "- a", "- x", 1), wantOut: "added 1: x\n"},
 	{name: releaseCmdName, args: []string{releaseCmdName, "v1.1.0"}, file: base, wantFile: strings.Replace(base, "## [Unreleased]\n", "## [Unreleased]\n\n## [v1.1.0] - 2026-12-24\n", 1)},
 	{name: yankCmdName, args: []string{yankCmdName, "1.0.0"}, file: base, wantFile: strings.Replace(base, "2026-01-02", "2026-01-02 [YANKED]", 1)},
 	{name: "yank a missing release", args: []string{yankCmdName, "2.0.0"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: there is no release \"2.0.0\""},
@@ -252,6 +255,33 @@ func TestRun_showEntryToEdit(t *testing.T) {
 	}
 	if got := readText(changelogFile); got != "## [Unreleased]\n\n### Added\n\n- uses `x`, a-b\n- other\n" {
 		t.Errorf("file after the round trip = %q", got)
+	}
+}
+
+// The number that add prints is the one that edit and remove take.
+func TestRun_addPrintsTheNumberForEditAndRemove(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writeFiles(t, ".", map[string]string{changelogFile: base})
+	var out, stderr bytes.Buffer
+	run0 := func(args ...string) string {
+		t.Helper()
+		out.Reset()
+		if code := run(args, testEnv(strings.NewReader(""), &out, &stderr, time.Now)); code != 0 {
+			t.Fatalf("%v exit = %d, stderr = %q", args, code, &stderr)
+		}
+		return out.String()
+	}
+	if got := run0(addCmdName, addedKind, "c"); got != "added 3: c\n" {
+		t.Fatalf("add printed %q", got)
+	}
+	if got := run0(editCmdName, addedKind, "3", expectFlag, "c", "C"); got != "added 3: C\n" {
+		t.Fatalf("edit printed %q", got)
+	}
+	if got := run0(removeCmdName, addedKind, "3", expectFlag, "C"); got != "removed added 3: C\n" {
+		t.Fatalf("remove printed %q", got)
+	}
+	if got := readText(changelogFile); got != base {
+		t.Errorf("file = %q, want %q", got, base)
 	}
 }
 
@@ -308,8 +338,8 @@ func TestRun_write(t *testing.T) {
 			if (tt.wantFile != "" || tt.empty) && (err != nil || string(got) != tt.wantFile) {
 				t.Errorf("file = %q, %v, want %q", got, err, tt.wantFile)
 			}
-			if code != tt.wantCode || stdout.Len() != 0 || !strings.HasPrefix(stderr.String(), tt.wantErr) || (tt.wantErr == "" && stderr.Len() != 0) {
-				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d and %q on stderr", code, &stdout, &stderr, tt.wantCode, tt.wantErr)
+			if code != tt.wantCode || stdout.String() != tt.wantOut || !strings.HasPrefix(stderr.String(), tt.wantErr) || (tt.wantErr == "" && stderr.Len() != 0) {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d, %q and %q on stderr", code, &stdout, &stderr, tt.wantCode, tt.wantOut, tt.wantErr)
 			}
 		})
 	}

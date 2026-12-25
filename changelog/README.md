@@ -58,6 +58,15 @@ changelog add fixed - <<'ENTRY'
 ENTRY
 ```
 
+`add` and `edit` print the entry as it is now on stdout, as `<kind> <n>: <text>`; `remove` prints the one that is gone, as `removed <kind> <n>: <text>`. The text is on one line and cut to 72 characters with `…`, and `n` is the number that `edit` and `remove` take, so there is no need to run `show` to find it. A command that fails prints nothing on stdout. `show --entry` prints an entry in full, and so do the errors of `edit` and `remove`, as the whole text is needed to choose `--expect`.
+
+```console
+$ changelog add added "A check can report a warning beside its findings, and `wat check` prints it."
+added 3: A check can report a warning beside its findings, and `wat check` prints…
+$ changelog remove added 3 --expect warning
+removed added 3: A check can report a warning beside its findings, and `wat check` prints…
+```
+
 `edit <kind> <n> --expect <text> <entry>` replaces the text of entry `n` of the kind under Unreleased, its continuation lines and nested content included; `n` is the number `show` prints, and the marker stays. Numbers shift after a removal, so a stale one names another entry: `--expect <text>` is required on `edit` in every form and on `remove`, and the entry must contain the text as written in the file, otherwise nothing changes and the error shows the entry the number names now. Without `--expect` the call fails the same way, and `--expect -` is an error, as the text is not read from stdin. `edit <kind> <n> --expect <text> --replace <old> --with <new>` replaces only a part: `<old>` must occur exactly once in the entry as written in the file, otherwise nothing changes and the error says how often it was found and shows the entry the number names; an empty `--with` deletes it, and the result follows the rules of an entry. `-` reads the entry, `--replace` or `--with` from stdin, but only one of them, as stdin is one text; the line break that ends it is dropped.
 
 ```sh
