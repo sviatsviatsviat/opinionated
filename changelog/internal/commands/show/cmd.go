@@ -14,7 +14,7 @@ type Cmd struct {
 
 	Version string `arg:"" optional:"" default:"Unreleased" help:"section to print"`
 	Kind    string `enum:",added,changed,deprecated,removed,fixed,security" default:"" help:"only this kind: added, changed, deprecated, removed, fixed or security"`
-	Entry   *int   `help:"only entry n of --kind, as numbered by show"`
+	Entry   string `help:"only the entry with this hash, as show prints it; its kind is not needed"`
 	Raw     bool   `help:"keep the list markers as written; with --entry, print the text without the marker"`
 }
 
@@ -28,7 +28,7 @@ func (c Cmd) Run() error {
 	if !ok {
 		return fmt.Errorf("%s has no section %q", c.Changelog.Path(), c.Version)
 	}
-	if c.Entry != nil {
+	if c.Entry != "" {
 		return c.printEntry(source, section)
 	}
 	parts := []core.Section{section}
@@ -40,7 +40,7 @@ func (c Cmd) Run() error {
 		if c.Raw {
 			bodies = append(bodies, part.Raw(source))
 		} else {
-			bodies = append(bodies, part.Numbered(source))
+			bodies = append(bodies, part.Labeled(source))
 		}
 	}
 	_, err = fmt.Fprint(c.Stdout, strings.Join(bodies, "\n"))
@@ -48,17 +48,17 @@ func (c Cmd) Run() error {
 }
 
 func (c Cmd) printEntry(source []byte, section core.Section) error {
-	if c.Kind == "" {
-		return fmt.Errorf("--entry needs --kind, as entries are numbered in every kind")
+	if c.Kind != "" {
+		return fmt.Errorf("--entry names its kind, so --kind is not needed")
 	}
-	_, entry, err := section.Entry(c.Kind, *c.Entry)
+	_, entry, err := section.Entry(c.Entry)
 	if err != nil {
 		return err
 	}
 	if c.Raw {
 		_, err = fmt.Fprintln(c.Stdout, entry.Text(source))
 	} else {
-		_, err = fmt.Fprintf(c.Stdout, "%d. %s\n", entry.Number, entry.Text(source))
+		_, err = fmt.Fprintf(c.Stdout, "%s: %s\n", entry.Hash, entry.Text(source))
 	}
 	return err
 }
@@ -67,5 +67,5 @@ func (c Cmd) printEntry(source []byte, section core.Section) error {
 func (Cmd) Help() string {
 	return `Print the body of a section without its heading and trailing link definitions.
 
-Each entry's list marker is replaced with its number, 1., 2., restarting in every kind, so that an entry can be named by number. --raw prints the body as written, for release notes. --kind prints only the ### heading of that kind and what is under it; with --entry, only that entry, numbered, or with --raw its text without the marker, which edit reads from stdin. With --entry, a number or kind that does not exist is an error; without it an empty section or an absent kind prints nothing. An absent section is an error.`
+Each entry's list marker is replaced with its hash and a colon, "kbtqs:", five letters made from its kind and text, so that an entry can be named for edit and remove. --raw prints the body as written, for release notes. --kind prints only the ### heading of that kind and what is under it. --entry prints only the entry with that hash, as "kbtqs: text", or with --raw its text without the marker, which edit reads from stdin; a hash that no entry of the section has, or several do, is an error. Without --entry, an empty section or an absent kind prints nothing. An absent section is an error.`
 }

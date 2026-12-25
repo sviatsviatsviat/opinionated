@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ const (
 	unreleasedHeading = "## [Unreleased]"
 	v100              = "v1.0.0"
 	kindsMessage      = "must be one of Added, Changed, Deprecated, Removed, Fixed, Security"
+	repeatMessage     = "entry %s under Added has the hash of an earlier entry, so it repeats it or, rarely, collides with it, and neither can be named"
 )
 
 var checkCases = []struct {
@@ -126,11 +128,11 @@ var checkCases = []struct {
 		},
 	},
 	{
-		name:   "an entry repeated under Unreleased, in one kind only",
+		name:   "an entry repeated under Unreleased, in one kind only, and the same text under another",
 		source: lines(unreleasedHeading, "", "### Added", "", "- a", "- b", "- a", "", "Text.", "", "- b", "", "### Fixed", "", "- a", "", "## [v1.0.0] - 2026-01-02", "", "### Added", "", "- a", "- a"),
 		want: []Finding{
-			{Line: 7, Message: "entry 3 under Added repeats entry 1"},
-			{Line: 11, Message: "entry 4 under Added repeats entry 2"},
+			{Line: 7, Message: fmt.Sprintf(repeatMessage, entryHash("added", "a"))},
+			{Line: 11, Message: fmt.Sprintf(repeatMessage, entryHash("added", "b"))},
 		},
 	},
 	{

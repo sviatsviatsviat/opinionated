@@ -20,42 +20,73 @@ import (
 )
 
 const (
-	fileFlag           = "--file"
-	replaceFlag        = "--replace"
-	expectFlag         = "--expect"
-	notBError          = "changelog: error: entry 1 under Added does not contain \"b\", it is: a"
-	expectMissingError = "changelog: error: give --expect with text the entry contains"
-	emptyEntryError    = "changelog: error: the entry is empty"
-	withFlag           = "--with"
-	helpFlag           = "--help"
-	openError          = "changelog: error: open CHANGELOG.md:"
-	initCmdName        = "init"
-	addCmdName         = "add"
-	editCmdName        = "edit"
-	removeCmdName      = "remove"
-	releaseCmdName     = "release"
-	yankCmdName        = "yank"
-	clean              = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n\n## [v1.0.0] - 2026-01-02\n\n### Added\n\n- d\n"
-	help               = "Usage: changelog <command> [flags]"
-	twoReleases        = "## [Unreleased]\n\n## [v1.1.0] - 2026-01-03\n\n- b\n\n## [v1.0.0] - 2026-01-02\n\n- a\n"
-	changelogFile      = "CHANGELOG.md"
-	packageFile        = "package.json"
-	package100         = `{"version": "1.0.0"}`
-	docsLog            = "docs/log.md"
-	checkCmdName       = "check"
-	showCmdName        = "show"
-	helpCmdName        = "help"
-	installCmdName     = "install"
-	kindAdded          = "--kind=added"
-	rawFlag            = "--raw"
-	release100         = "v1.0.0"
-	entryOne           = "--entry=1"
+	fileFlag        = "--file"
+	replaceFlag     = "--replace"
+	emptyEntryError = "changelog: error: the entry is empty"
+	notHashError    = "is not an entry hash: entries are named by the 5 lowercase letters"
+	legacyError     = "changelog: error: entries are named by the 5-letter hash that show prints before an entry, not by kind and number: run show, then edit <hash> <entry> or remove <hash>"
+	noEntryError    = "changelog: error: no entry "
+	withFlag        = "--with"
+	helpFlag        = "--help"
+	openError       = "changelog: error: open CHANGELOG.md:"
+	initCmdName     = "init"
+	addCmdName      = "add"
+	editCmdName     = "edit"
+	removeCmdName   = "remove"
+	releaseCmdName  = "release"
+	yankCmdName     = "yank"
+	clean           = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n\n## [v1.0.0] - 2026-01-02\n\n### Added\n\n- d\n"
+	help            = "Usage: changelog <command> [flags]"
+	twoReleases     = "## [Unreleased]\n\n## [v1.1.0] - 2026-01-03\n\n- b\n\n## [v1.0.0] - 2026-01-02\n\n- a\n"
+	changelogFile   = "CHANGELOG.md"
+	packageFile     = "package.json"
+	package100      = `{"version": "1.0.0"}`
+	docsLog         = "docs/log.md"
+	checkCmdName    = "check"
+	showCmdName     = "show"
+	helpCmdName     = "help"
+	installCmdName  = "install"
+	kindAdded       = "--kind=added"
+	rawFlag         = "--raw"
+	release100      = "v1.0.0"
 )
 
 var longEntry = strings.Repeat("x", 401)
 
+const (
+	hAddedA     = "zsnct"
+	hAddedB     = "fmwkx"
+	hAddedC     = "pzcve"
+	hAddedD     = "kxeyi"
+	hAddedBigA  = "vvbob"
+	hAddedBigB  = "msuzy"
+	hAddedBigC  = "vyqmc"
+	hAddedCodeA = "lcxzn"
+	hAddedAB    = "tsqaa"
+	hFixedC     = "mgrox"
+	hFixedCD    = "kwjfs"
+	hFixedB     = "baxxk"
+	hFixedUsesX = "kvshq"
+	hFixedAx    = "echvx"
+	hFixedLongN = "pevaj"
+	hLong       = "nclwu"
+	hLong400    = "qycpe"
+	hLong402    = "mehng"
+	hFirst      = "ubefg"
+	hSecond     = "pngof"
+	hUsesX      = "ihykx"
+	hDetects    = "armgb"
+	hDead       = "amopg"
+	hLink       = "pjnvv"
+	hCrash      = "bbyvu"
+)
+
 func withEntry(old, format, entry string) string {
 	return strings.Replace(base, old, fmt.Sprintf(format, entry), 1)
+}
+
+func entryFlag(hash string) string {
+	return "--entry=" + hash
 }
 
 func cutLine(prefix string) string {
@@ -77,7 +108,7 @@ var runCases = []struct {
 	{name: "check with findings", args: []string{checkCmdName}, files: map[string]string{changelogFile: "## [1.0.0]\n"}, wantCode: 1,
 		wantOut: "CHANGELOG.md:1: the first section must be \"## [Unreleased]\"\nCHANGELOG.md:1: \"## [1.0.0]\" must be \"## [X.Y.Z] - YYYY-MM-DD\"\n"},
 	{name: "check reports an entry repeated under Unreleased", args: []string{checkCmdName}, files: map[string]string{changelogFile: "## [Unreleased]\n\n### Added\n\n- a\n- a\n"}, wantCode: 1,
-		wantOut: "CHANGELOG.md:6: entry 2 under Added repeats entry 1\n"},
+		wantOut: "CHANGELOG.md:6: entry " + hAddedA + " under Added has the hash of an earlier entry, so it repeats it or, rarely, collides with it, and neither can be named\n"},
 	{name: "check a file by path", args: []string{fileFlag, docsLog, "check"}, files: map[string]string{docsLog: "## [Unreleased]\n### Added\n### Added\n"}, wantCode: 1,
 		wantOut: "docs/log.md:3: \"### Added\" appears twice in the section\n"},
 	{name: "check a missing file", args: []string{checkCmdName}, wantCode: 1, wantErr: openError},
@@ -95,26 +126,27 @@ var runCases = []struct {
 	{name: "check npm without package.json", args: checkNpm, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: open package.json:"},
 	{name: "check npm with a broken package.json", args: checkNpm, files: map[string]string{changelogFile: clean, packageFile: "{"}, wantCode: 1, wantErr: "changelog: error: package.json: "},
 	{name: "check an unknown package", args: []string{checkCmdName, "cargo"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: [<package>] must be one of"},
-	{name: "show Unreleased by default", args: []string{showCmdName}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. a\n2. b\n\n### Fixed\n\n1. c\n"},
+	{name: "show Unreleased by default", args: []string{showCmdName}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n" + hAddedA + ": a\n" + hAddedB + ": b\n\n### Fixed\n\n" + hFixedC + ": c\n"},
 	{name: "show raw", args: []string{showCmdName, rawFlag}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n- a\n- b\n\n### Fixed\n\n- c\n"},
-	{name: "show a version", args: []string{showCmdName, "1.0.0"}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. d\n"},
-	{name: "show a kind", args: []string{showCmdName, kindAdded}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. a\n2. b\n"},
+	{name: "show a version", args: []string{showCmdName, "1.0.0"}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n" + hAddedD + ": d\n"},
+	{name: "show a kind", args: []string{showCmdName, kindAdded}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n" + hAddedA + ": a\n" + hAddedB + ": b\n"},
 	{name: "show the last kind raw", args: []string{showCmdName, "--kind=fixed", rawFlag}, files: map[string]string{changelogFile: clean}, wantOut: "### Fixed\n\n- c\n"},
-	{name: "show a kind of a version", args: []string{showCmdName, release100, kindAdded}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n1. d\n"},
+	{name: "show a kind of a version", args: []string{showCmdName, release100, kindAdded}, files: map[string]string{changelogFile: clean}, wantOut: "### Added\n\n" + hAddedD + ": d\n"},
 	{name: "show an absent kind", args: []string{showCmdName, "--kind=removed"}, files: map[string]string{changelogFile: clean}},
 	{name: "show a repeated kind", args: []string{showCmdName, kindAdded}, files: map[string]string{changelogFile: "## [Unreleased]\n\nIntro.\n\n### added\n\n- a\n\n### Fixed\n\n- b\n\n### Added\n\n- c\n\n[x]: https://example.com\n"},
-		wantOut: "### added\n\n1. a\n\n### Added\n\n1. c\n"},
+		wantOut: "### added\n\n" + hAddedA + ": a\n\n### Added\n\n" + hAddedC + ": c\n"},
 	{name: "show an unknown kind", args: []string{showCmdName, "--kind=misc"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: --kind must be one of"},
 	{name: "show an empty section", args: []string{showCmdName}, files: map[string]string{changelogFile: "## [Unreleased]\n\n## [1.0.0] - 2026-01-02\n"}},
 	{name: "show an absent section", args: []string{showCmdName, "2.0.0"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: CHANGELOG.md has no section \"2.0.0\"\n"},
-	{name: "show one entry", args: []string{showCmdName, kindAdded, "--entry=2"}, files: map[string]string{changelogFile: clean}, wantOut: "2. b\n"},
-	{name: "show one entry raw", args: []string{showCmdName, kindAdded, "--entry=2", rawFlag}, files: map[string]string{changelogFile: clean}, wantOut: "b\n"},
-	{name: "show one entry of a version", args: []string{showCmdName, release100, kindAdded, entryOne, rawFlag}, files: map[string]string{changelogFile: clean}, wantOut: "d\n"},
-	{name: "show one entry with continuation lines", args: []string{showCmdName, "--kind=fixed", entryOne, rawFlag}, files: map[string]string{changelogFile: "## [Unreleased]\n\n### Fixed\n\n- a `x`\n  more\n- b\n"}, wantOut: "a `x`\n  more\n"},
-	{name: "show an entry that does not exist", args: []string{showCmdName, kindAdded, "--entry=3"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: no entry 3 under Added in Unreleased, it has 2\n"},
-	{name: "show entry zero", args: []string{showCmdName, kindAdded, "--entry=0"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: no entry 0 under Added in Unreleased, it has 2\n"},
-	{name: "show an entry of an absent kind", args: []string{showCmdName, "--kind=removed", entryOne}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: no Removed in Unreleased\n"},
-	{name: "show an entry without a kind", args: []string{showCmdName, entryOne}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: --entry needs --kind, as entries are numbered in every kind\n"},
+	{name: "show one entry", args: []string{showCmdName, entryFlag(hAddedB)}, files: map[string]string{changelogFile: clean}, wantOut: hAddedB + ": b\n"},
+	{name: "show one entry raw", args: []string{showCmdName, entryFlag(hAddedB), rawFlag}, files: map[string]string{changelogFile: clean}, wantOut: "b\n"},
+	{name: "show one entry of another kind", args: []string{showCmdName, entryFlag(hFixedC)}, files: map[string]string{changelogFile: clean}, wantOut: hFixedC + ": c\n"},
+	{name: "show one entry of a version", args: []string{showCmdName, release100, entryFlag(hAddedD), rawFlag}, files: map[string]string{changelogFile: clean}, wantOut: "d\n"},
+	{name: "show one entry with continuation lines", args: []string{showCmdName, entryFlag(hFixedAx), rawFlag}, files: map[string]string{changelogFile: "## [Unreleased]\n\n### Fixed\n\n- a `x`\n  more\n- b\n"}, wantOut: "a `x`\n  more\n"},
+	{name: "show an entry that does not exist", args: []string{showCmdName, entryFlag(hAddedD)}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: noEntryError + hAddedD + " in Unreleased; the hash of an entry changes when it is edited"},
+	{name: "show an entry by its number", args: []string{showCmdName, "--entry=1"}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: \"1\" " + notHashError},
+	{name: "show an entry with a kind", args: []string{showCmdName, kindAdded, entryFlag(hAddedA)}, files: map[string]string{changelogFile: clean}, wantCode: 1, wantErr: "changelog: error: --entry names its kind, so --kind is not needed\n"},
+	{name: "show an entry that two have", args: []string{showCmdName, entryFlag(hAddedA)}, files: map[string]string{changelogFile: "## [Unreleased]\n\n### Added\n\n- a\n- a\n"}, wantCode: 1, wantErr: "changelog: error: 2 entries in Unreleased have the hash " + hAddedA + ", on lines 5, 6:"},
 	{name: "show a missing file", args: []string{showCmdName}, wantCode: 1, wantErr: openError},
 	{name: "no command", wantCode: 1, wantErr: "changelog: error: expected one of"},
 	{name: "unknown command", args: []string{"nosuch"}, wantCode: 1, wantErr: "changelog: error: unexpected argument nosuch"},
@@ -122,6 +154,8 @@ var runCases = []struct {
 	{name: "help", args: []string{helpFlag}, wantHelp: help},
 	{name: "help for an unknown command", args: []string{helpCmdName, "nosuch"}, wantCode: 1, wantErr: "changelog: error: unexpected argument nosuch"},
 	{name: "command help", args: []string{showCmdName, helpFlag}, wantHelp: "Usage: changelog show [<version>] [flags]"},
+	{name: "edit help", args: []string{editCmdName, helpFlag}, wantHelp: "Usage: changelog edit <hash> [<entry>] [flags]"},
+	{name: "remove help", args: []string{removeCmdName, helpFlag}, wantHelp: "Usage: changelog remove <hash> [flags]"},
 }
 
 func testEnv(stdin io.Reader, stdout, stderr io.Writer, now func() time.Time) environment {
@@ -185,44 +219,49 @@ var writeCases = []struct {
 	wantOut  string
 	wantErr  string
 }{
-	{name: addCmdName, args: []string{addCmdName, addedKind, "c"}, file: base, wantFile: strings.Replace(base, "- b\n", "- b\n- c\n", 1), wantOut: "added 3: c\n"},
-	{name: "add of a long entry warns on stderr", args: []string{addCmdName, addedKind, longEntry}, file: base, wantFile: withEntry("- b\n", "- b\n- %s\n", longEntry), wantOut: cutLine("added 3"), wantErr: "changelog: warning: added 3 has 401 characters, more than 400: "},
-	{name: "add of an entry of 400 characters does not warn", args: []string{addCmdName, addedKind, longEntry[1:]}, file: base, wantFile: withEntry("- b\n", "- b\n- %s\n", longEntry[1:]), wantOut: cutLine("added 3")},
-	{name: "edit to a long entry warns on stderr", args: []string{editCmdName, addedKind, "2", expectFlag, "b", longEntry}, file: base, wantFile: withEntry("- b\n", "- %s\n", longEntry), wantOut: cutLine("added 2"), wantErr: "changelog: warning: added 2 has 401 characters, more than 400: "},
-	{name: "edit --replace to a long entry warns on stderr", args: []string{editCmdName, addedKind, "2", expectFlag, "b", replaceFlag, "b", withFlag, longEntry}, file: base, wantFile: withEntry("- b\n", "- %s\n", longEntry), wantOut: cutLine("added 2"), wantErr: "changelog: warning: added 2 has 401 characters, more than 400: "},
-	{name: "edit of an entry that stays long still warns", args: []string{editCmdName, addedKind, "1", expectFlag, "x", longEntry + "y"}, file: withEntry("- a\n", "- %s\n", longEntry), wantFile: withEntry("- a\n", "- %sy\n", longEntry), wantOut: cutLine("added 1"), wantErr: "changelog: warning: added 1 has 402 characters, more than 400: "},
-	{name: "add from stdin", args: []string{addCmdName, fixedKind, "-"}, stdin: "uses `x`\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- uses `x`\n\n## [v1.0.0]", 1), wantOut: "fixed 1: uses `x`\n"},
-	{name: "add cuts a long entry to one line", args: []string{addCmdName, fixedKind, "-"}, stdin: "`check` no longer fails on a file without a final newline, and names the line.\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- `check` no longer fails on a file without a final newline, and names the line.\n\n## [v1.0.0]", 1), wantOut: "fixed 1: `check` no longer fails on a file without a final newline, and names the…\n"},
-	{name: "remove the last entry of a kind", args: []string{removeCmdName, fixedKind, "1", expectFlag, "c"}, file: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- c\n  d\n\n## [v1.0.0]", 1), wantFile: base, wantOut: "removed fixed 1: c d\n"},
+	{name: addCmdName, args: []string{addCmdName, addedKind, "c"}, file: base, wantFile: strings.Replace(base, "- b\n", "- b\n- c\n", 1), wantOut: "added " + hAddedC + ": c\n"},
+	{name: "add of a long entry warns on stderr", args: []string{addCmdName, addedKind, longEntry}, file: base, wantFile: withEntry("- b\n", "- b\n- %s\n", longEntry), wantOut: cutLine("added " + hLong), wantErr: "changelog: warning: added " + hLong + " has 401 characters, more than 400: "},
+	{name: "add of an entry of 400 characters does not warn", args: []string{addCmdName, addedKind, longEntry[1:]}, file: base, wantFile: withEntry("- b\n", "- b\n- %s\n", longEntry[1:]), wantOut: cutLine("added " + hLong400)},
+	{name: "edit to a long entry warns on stderr", args: []string{editCmdName, hAddedB, longEntry}, file: base, wantFile: withEntry("- b\n", "- %s\n", longEntry), wantOut: edited(hAddedB, cutLine("added "+hLong)), wantErr: "changelog: warning: added " + hLong + " has 401 characters, more than 400: "},
+	{name: "edit --replace to a long entry warns on stderr", args: []string{editCmdName, hAddedB, replaceFlag, "b", withFlag, longEntry}, file: base, wantFile: withEntry("- b\n", "- %s\n", longEntry), wantOut: edited(hAddedB, cutLine("added "+hLong)), wantErr: "changelog: warning: added " + hLong + " has 401 characters, more than 400: "},
+	{name: "edit of an entry that stays long still warns", args: []string{editCmdName, hLong, longEntry + "y"}, file: withEntry("- a\n", "- %s\n", longEntry), wantFile: withEntry("- a\n", "- %sy\n", longEntry), wantOut: edited(hLong, cutLine("added "+hLong402)), wantErr: "changelog: warning: added " + hLong402 + " has 402 characters, more than 400: "},
+	{name: "add from stdin", args: []string{addCmdName, fixedKind, "-"}, stdin: "uses `x`\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- uses `x`\n\n## [v1.0.0]", 1), wantOut: "fixed " + hFixedUsesX + ": uses `x`\n"},
+	{name: "add cuts a long entry to one line", args: []string{addCmdName, fixedKind, "-"}, stdin: "`check` no longer fails on a file without a final newline, and names the line.\n", file: base, wantFile: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- `check` no longer fails on a file without a final newline, and names the line.\n\n## [v1.0.0]", 1), wantOut: "fixed " + hFixedLongN + ": `check` no longer fails on a file without a final newline, and names the…\n"},
+	{name: "remove the last entry of a kind", args: []string{removeCmdName, hFixedCD}, file: strings.Replace(base, "\n## [v1.0.0]", "\n### Fixed\n\n- c\n  d\n\n## [v1.0.0]", 1), wantFile: base, wantOut: "removed fixed " + hFixedCD + ": c d\n"},
 	{name: "add to a missing --file", args: []string{fileFlag, otherLog, addCmdName, addedKind, "c"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: open log.md:"},
-	{name: "add an entry that is already there", args: []string{addCmdName, addedKind, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the entry is already there as added 2: b\n"},
-	{name: "add the same text to another kind that exists", args: []string{addCmdName, fixedKind, "b"}, file: withFixed, wantFile: strings.Replace(withFixed, "- x\n", "- x\n- b\n", 1), wantOut: "fixed 2: b\n"},
-	{name: editCmdName, args: []string{editCmdName, addedKind, "2", expectFlag, "b", "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1), wantOut: "added 2: B\n"},
-	{name: "edit from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", "-"}, stdin: " A \n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1), wantOut: "added 1: A\n"},
-	{name: "edit a part", args: []string{editCmdName, addedKind, "2", expectFlag, "b", replaceFlag, "b", withFlag, "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1), wantOut: "added 2: B\n"},
-	{name: "edit a part and delete it", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "a ", withFlag, ""}, file: "## [Unreleased]\n\n### Added\n\n- a b\n", wantFile: "## [Unreleased]\n\n### Added\n\n- b\n", wantOut: "added 1: b\n"},
-	{name: "edit a part that deletes the whole entry", args: []string{editCmdName, addedKind, "2", expectFlag, "b", replaceFlag, "b", withFlag, ""}, file: base, wantFile: base, wantCode: 1, wantErr: emptyEntryError},
-	{name: "edit a part with the text from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "a", withFlag, "-"}, stdin: "`A`\n", file: base, wantFile: strings.Replace(base, "- a", "- `A`", 1), wantOut: "added 1: `A`\n"},
-	{name: "edit a part found by stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "-", withFlag, "A"}, stdin: "a\n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1), wantOut: "added 1: A\n"},
-	{name: "edit a part with both from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "-", withFlag, "-"}, stdin: "a", file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: --replace and --with cannot both read stdin"},
-	{name: "edit a part that is missing", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "z", withFlag, "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the text to replace \"z\" was found 0 times in entry 1 under Added, want exactly once; the entry is: a"},
-	{name: "edit a part without --with", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "a"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error:"},
-	{name: "edit a part and the entry", args: []string{editCmdName, addedKind, "1", expectFlag, "a", "x", replaceFlag, "a", withFlag, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: give <entry> or --replace with --with, not both"},
-	{name: "edit with an empty --replace", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "", withFlag, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the text to replace is empty"},
-	{name: "edit with an empty entry", args: []string{editCmdName, addedKind, "1", expectFlag, "a", ""}, file: base, wantFile: base, wantCode: 1, wantErr: emptyEntryError},
-	{name: "edit with an empty --replace and --with", args: []string{editCmdName, addedKind, "1", expectFlag, "a", replaceFlag, "", withFlag, ""}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the text to replace is empty"},
-	{name: "edit without an entry", args: []string{editCmdName, addedKind, "1"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: expected <entry> or --replace with --with"},
-	{name: removeCmdName, args: []string{removeCmdName, addedKind, "1", expectFlag, "a"}, file: base, wantFile: strings.Replace(base, "- a\n", "", 1), wantOut: "removed added 1: a\n"},
-	{name: "remove an entry that holds the expected text", args: []string{removeCmdName, addedKind, "1", expectFlag, "a"}, file: base, wantFile: strings.Replace(base, "- a\n", "", 1), wantOut: "removed added 1: a\n"},
-	{name: "remove an entry that is not the expected one", args: []string{removeCmdName, addedKind, "1", expectFlag, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: notBError},
-	{name: "remove with an empty --expect", args: []string{removeCmdName, addedKind, "1", expectFlag, ""}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the text to expect is empty"},
-	{name: "remove with --expect from stdin", args: []string{removeCmdName, addedKind, "1", expectFlag, "-"}, stdin: "a", file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: --expect does not read stdin"},
-	{name: "remove without --expect", args: []string{removeCmdName, addedKind, "1"}, file: base, wantFile: base, wantCode: 1, wantErr: expectMissingError},
-	{name: "edit without --expect", args: []string{editCmdName, addedKind, "1", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: expectMissingError},
-	{name: "edit with an entry that is not the expected one", args: []string{editCmdName, addedKind, "1", expectFlag, "b", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: notBError},
-	{name: "edit with --expect from stdin", args: []string{editCmdName, addedKind, "1", expectFlag, "-", "x"}, stdin: "a", file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: --expect does not read stdin"},
-	{name: "edit a part that is not the expected entry", args: []string{editCmdName, addedKind, "1", replaceFlag, "a", withFlag, "x", expectFlag, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: notBError},
-	{name: "edit a part with --expect", args: []string{editCmdName, addedKind, "1", replaceFlag, "a", withFlag, "x", expectFlag, "a"}, file: base, wantFile: strings.Replace(base, "- a", "- x", 1), wantOut: "added 1: x\n"},
+	{name: "add an entry that is already there", args: []string{addCmdName, addedKind, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the entry is already there as added " + hAddedB + ": b\n"},
+	{name: "add the same text to another kind that exists", args: []string{addCmdName, fixedKind, "b"}, file: withFixed, wantFile: strings.Replace(withFixed, "- x\n", "- x\n- b\n", 1), wantOut: "fixed " + hFixedB + ": b\n"},
+	{name: editCmdName, args: []string{editCmdName, hAddedB, "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1), wantOut: edited(hAddedB, "added "+hAddedBigB+": B\n")},
+	{name: "edit from stdin", args: []string{editCmdName, hAddedA, "-"}, stdin: " A \n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1), wantOut: edited(hAddedA, "added "+hAddedBigA+": A\n")},
+	{name: "edit a part", args: []string{editCmdName, hAddedB, replaceFlag, "b", withFlag, "B"}, file: base, wantFile: strings.Replace(base, "- b", "- B", 1), wantOut: edited(hAddedB, "added "+hAddedBigB+": B\n")},
+	{name: "edit a part and delete it", args: []string{editCmdName, hAddedAB, replaceFlag, "a ", withFlag, ""}, file: "## [Unreleased]\n\n### Added\n\n- a b\n", wantFile: "## [Unreleased]\n\n### Added\n\n- b\n", wantOut: edited(hAddedAB, "added "+hAddedB+": b\n")},
+	{name: "edit a part that deletes the whole entry", args: []string{editCmdName, hAddedB, replaceFlag, "b", withFlag, ""}, file: base, wantFile: base, wantCode: 1, wantErr: emptyEntryError},
+	{name: "edit a part with the text from stdin", args: []string{editCmdName, hAddedA, replaceFlag, "a", withFlag, "-"}, stdin: "`A`\n", file: base, wantFile: strings.Replace(base, "- a", "- `A`", 1), wantOut: edited(hAddedA, "added "+hAddedCodeA+": `A`\n")},
+	{name: "edit a part found by stdin", args: []string{editCmdName, hAddedA, replaceFlag, "-", withFlag, "A"}, stdin: "a\n", file: base, wantFile: strings.Replace(base, "- a", "- A", 1), wantOut: edited(hAddedA, "added "+hAddedBigA+": A\n")},
+	{name: "edit a part with both from stdin", args: []string{editCmdName, hAddedA, replaceFlag, "-", withFlag, "-"}, stdin: "a", file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: --replace and --with cannot both read stdin"},
+	{name: "edit a part that is missing", args: []string{editCmdName, hAddedA, replaceFlag, "z", withFlag, "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the text to replace \"z\" was found 0 times in entry " + hAddedA + " under Added, want exactly once; the entry is: a"},
+	{name: "edit a part without --with", args: []string{editCmdName, hAddedA, replaceFlag, "a"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error:"},
+	{name: "edit a part and the entry", args: []string{editCmdName, hAddedA, "x", replaceFlag, "a", withFlag, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: give <entry> or --replace with --with, not both"},
+	{name: "edit with an empty --replace", args: []string{editCmdName, hAddedA, replaceFlag, "", withFlag, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the text to replace is empty"},
+	{name: "edit with an empty entry", args: []string{editCmdName, hAddedA, ""}, file: base, wantFile: base, wantCode: 1, wantErr: emptyEntryError},
+	{name: "edit with an empty --replace and --with", args: []string{editCmdName, hAddedA, replaceFlag, "", withFlag, ""}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the text to replace is empty"},
+	{name: "edit without an entry", args: []string{editCmdName, hAddedA}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: expected <entry> or --replace with --with"},
+	{name: "edit to the text of another entry", args: []string{editCmdName, hAddedA, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the entry \"b\" would have the hash " + hAddedB + ", as another entry of Unreleased does"},
+	{name: "edit with the old --expect flag", args: []string{editCmdName, hAddedA, "--expect", "a", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: unknown flag --expect"},
+	{name: removeCmdName, args: []string{removeCmdName, hAddedA}, file: base, wantFile: strings.Replace(base, "- a\n", "", 1), wantOut: "removed added " + hAddedA + ": a\n"},
+	{name: "remove with the old --expect flag", args: []string{removeCmdName, hAddedA, "--expect", "a"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: unknown flag --expect"},
+	{name: "remove with a kind and a number as in v0.2.1", args: []string{removeCmdName, addedKind, "1"}, file: base, wantFile: base, wantCode: 1, wantErr: legacyError},
+	{name: "remove by a number", args: []string{removeCmdName, "1"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: \"1\" " + notHashError},
+	{name: "edit by a number", args: []string{editCmdName, "1", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: \"1\" " + notHashError},
+	{name: "edit by a kind and a number as in v0.2.1", args: []string{editCmdName, addedKind, "1", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: legacyError},
+	{name: "edit with a kind, a number and the text as in v0.2.1", args: []string{editCmdName, addedKind, "2", "text"}, file: base, wantFile: base, wantCode: 1, wantErr: legacyError},
+	{name: "edit a part with a kind and a number as in v0.2.1", args: []string{editCmdName, addedKind, "2", replaceFlag, "a", withFlag, "b"}, file: base, wantFile: base, wantCode: 1, wantErr: legacyError},
+	{name: "edit an entry whose hash spells a kind", args: []string{editCmdName, "fixed", "2026"}, file: "## [Unreleased]\n\n### Fixed\n\n- t6236379\n", wantFile: "## [Unreleased]\n\n### Fixed\n\n- 2026\n", wantOut: edited("fixed", "fixed eclgu: 2026\n")},
+	{name: "remove a hash that two entries of a release have", args: []string{removeCmdName, hAddedD}, file: strings.Replace(base, "- d\n", "- d\n- d\n", 1), wantFile: strings.Replace(base, "- d\n", "- d\n- d\n", 1), wantCode: 1, wantErr: "changelog: error: entry " + hAddedD + " is in v1.0.0, and only Unreleased can be edited"},
+	{name: "add a text with the hash of another text", args: []string{addCmdName, addedKind, "c4625"}, file: "## [Unreleased]\n\n### Added\n\n- c1371\n", wantFile: "## [Unreleased]\n\n### Added\n\n- c1371\n", wantCode: 1, wantErr: "changelog: error: the entry \"c4625\" would have the hash aisfz, as another entry of Unreleased does"},
+	{name: "remove a hash that is a kind", args: []string{removeCmdName, addedKind}, file: base, wantFile: base, wantCode: 1, wantErr: noEntryError + "added in Unreleased;"},
+	{name: "remove with an extra argument", args: []string{removeCmdName, hAddedA, "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: unexpected argument x"},
+	{name: "remove a hash that is not in Unreleased", args: []string{removeCmdName, hAddedD}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: entry " + hAddedD + " is in v1.0.0, and only Unreleased can be edited"},
 	{name: releaseCmdName, args: []string{releaseCmdName, "v1.1.0"}, file: base, wantFile: strings.Replace(base, "## [Unreleased]\n", "## [Unreleased]\n\n## [v1.1.0] - 2026-12-24\n", 1)},
 	{name: yankCmdName, args: []string{yankCmdName, "1.0.0"}, file: base, wantFile: strings.Replace(base, "2026-01-02", "2026-01-02 [YANKED]", 1)},
 	{name: "yank a missing release", args: []string{yankCmdName, "2.0.0"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: there is no release \"2.0.0\""},
@@ -233,12 +272,15 @@ var writeCases = []struct {
 	{name: "add with a bad kind", args: []string{addCmdName, "improved", "c"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: <kind> must be one of"},
 	{name: "add with a bad entry", args: []string{addCmdName, addedKind, "-"}, stdin: "- c", file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: the entry must not start with a list marker"},
 	{name: "add with an empty stdin", args: []string{addCmdName, addedKind, "-"}, file: base, wantFile: base, wantCode: 1, wantErr: emptyEntryError},
-	{name: "edit a missing entry", args: []string{editCmdName, addedKind, "3", expectFlag, "a", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: no entry 3 under Added in Unreleased, it has 2"},
-	{name: "edit with a bad number", args: []string{editCmdName, addedKind, "one", expectFlag, "a", "x"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error:"},
-	{name: "remove a missing kind", args: []string{removeCmdName, fixedKind, "1", expectFlag, "a"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: no Fixed in Unreleased"},
+	{name: "edit an entry that does not exist", args: []string{editCmdName, hAddedC, "x"}, file: base, wantFile: base, wantCode: 1, wantErr: noEntryError + hAddedC + " in Unreleased; the hash of an entry changes when it is edited and a removed entry has none, so take the current one from show or search"},
+	{name: "remove an entry of a kind that is not there", args: []string{removeCmdName, hFixedC}, file: base, wantFile: base, wantCode: 1, wantErr: noEntryError + hFixedC + " in Unreleased;"},
 	{name: "release an old version", args: []string{releaseCmdName, release100}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: version 1.0.0 must be newer than the newest release 1.0.0"},
 	{name: "release with the wrong prefix", args: []string{releaseCmdName, "1.1.0"}, file: base, wantFile: base, wantCode: 1, wantErr: "changelog: error: write the version as v1.1.0"},
-	{name: "a missing file", args: []string{removeCmdName, addedKind, "1", expectFlag, "a"}, wantCode: 1, wantErr: openError},
+	{name: "a missing file", args: []string{removeCmdName, hAddedA}, wantCode: 1, wantErr: openError},
+}
+
+func edited(old, line string) string {
+	return fmt.Sprintf("edited %s -> %s", old, line)
 }
 
 func TestRun_leavesStdinUnread(t *testing.T) {
@@ -249,7 +291,7 @@ func TestRun_leavesStdinUnread(t *testing.T) {
 	}{
 		{args: []string{addCmdName, fixedKind, "-", helpFlag}, wantOut: "Usage: changelog add <kind> <entry>"},
 		{args: []string{addCmdName, "improved", "-"}, wantCode: 1, wantErr: "changelog: error: <kind> must be one of"},
-		{args: []string{editCmdName, addedKind, "1", "-", "extra"}, wantCode: 1, wantErr: "changelog: error: unexpected argument extra"},
+		{args: []string{editCmdName, hAddedA, "-", "extra"}, wantCode: 1, wantErr: "changelog: error: unexpected argument extra"},
 	} {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
@@ -266,11 +308,11 @@ func TestRun_showEntryToEdit(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeFiles(t, ".", map[string]string{changelogFile: "## [Unreleased]\n\n### Added\n\n- uses `x`, a-b\n- other\n"})
 	var shown bytes.Buffer
-	if code := run([]string{showCmdName, kindAdded, entryOne, rawFlag}, testEnv(strings.NewReader(""), &shown, io.Discard, time.Now)); code != 0 {
+	if code := run([]string{showCmdName, entryFlag(hUsesX), rawFlag}, testEnv(strings.NewReader(""), &shown, io.Discard, time.Now)); code != 0 {
 		t.Fatalf("show exit = %d", code)
 	}
 	var stderr bytes.Buffer
-	if code := run([]string{editCmdName, addedKind, "1", expectFlag, "uses", "-"}, testEnv(&shown, io.Discard, &stderr, time.Now)); code != 0 {
+	if code := run([]string{editCmdName, hUsesX, "-"}, testEnv(&shown, io.Discard, &stderr, time.Now)); code != 0 {
 		t.Fatalf("edit exit = %d, stderr = %q", code, &stderr)
 	}
 	if got := readText(changelogFile); got != "## [Unreleased]\n\n### Added\n\n- uses `x`, a-b\n- other\n" {
@@ -278,8 +320,8 @@ func TestRun_showEntryToEdit(t *testing.T) {
 	}
 }
 
-// The number that add prints is the one that edit and remove take.
-func TestRun_addPrintsTheNumberForEditAndRemove(t *testing.T) {
+// The hash that add prints is the one that edit takes, and the one that edit prints is the one that remove takes.
+func TestRun_addPrintsTheHashForEditAndRemove(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeFiles(t, ".", map[string]string{changelogFile: base})
 	var out, stderr bytes.Buffer
@@ -291,13 +333,13 @@ func TestRun_addPrintsTheNumberForEditAndRemove(t *testing.T) {
 		}
 		return out.String()
 	}
-	if got := run0(addCmdName, addedKind, "c"); got != "added 3: c\n" {
+	if got := run0(addCmdName, addedKind, "c"); got != "added "+hAddedC+": c\n" {
 		t.Fatalf("add printed %q", got)
 	}
-	if got := run0(editCmdName, addedKind, "3", expectFlag, "c", "C"); got != "added 3: C\n" {
+	if got := run0(editCmdName, hAddedC, "C"); got != edited(hAddedC, "added "+hAddedBigC+": C\n") {
 		t.Fatalf("edit printed %q", got)
 	}
-	if got := run0(removeCmdName, addedKind, "3", expectFlag, "C"); got != "removed added 3: C\n" {
+	if got := run0(removeCmdName, hAddedBigC); got != "removed added "+hAddedBigC+": C\n" {
 		t.Fatalf("remove printed %q", got)
 	}
 	if got := readText(changelogFile); got != base {
@@ -305,37 +347,38 @@ func TestRun_addPrintsTheNumberForEditAndRemove(t *testing.T) {
 	}
 }
 
-// A number from before a removal names another entry now; every form of edit and remove must fail then and leave the file as it was.
-func TestRun_staleEntryNumber(t *testing.T) {
-	const second = "Second"
+// Issue #32: after the first of three entries is removed, every form of edit and remove either changes the entry meant or fails and leaves the file as it was.
+func TestRun_staleEntryReference(t *testing.T) {
 	const three = "## [Unreleased]\n\n### Fixed\n\n- First.\n- Second.\n- Third.\n"
 	const afterRemoval = "## [Unreleased]\n\n### Fixed\n\n- Second.\n- Third.\n"
-	stale := "changelog: error: entry 2 under Fixed does not contain \"Second\", it is: Third."
-	missing := expectMissingError + ", as a number that shifted after a removal names another entry; entry 2 under Fixed is: Third."
+	missing := noEntryError + hFirst + " in Unreleased; the hash of an entry changes when it is edited and a removed entry has none"
 	for _, tt := range []struct {
-		name    string
-		args    []string
-		wantErr string
+		name     string
+		args     []string
+		wantCode int
+		wantErr  string
+		wantFile string
 	}{
-		{name: "edit as in the issue", args: []string{editCmdName, fixedKind, "2", "Second, reworded."}, wantErr: missing},
-		{name: "edit with a stale --expect", args: []string{editCmdName, fixedKind, "2", expectFlag, second, "Second, reworded."}, wantErr: stale},
-		{name: "edit --replace of a text the shifted entry also has", args: []string{editCmdName, fixedKind, "2", replaceFlag, ".", withFlag, "!"}, wantErr: missing},
-		{name: "edit --replace with a stale --expect", args: []string{editCmdName, fixedKind, "2", expectFlag, second, replaceFlag, ".", withFlag, "!"}, wantErr: stale},
-		{name: "remove without --expect", args: []string{removeCmdName, fixedKind, "2"}, wantErr: missing},
-		{name: "remove with a stale --expect", args: []string{removeCmdName, fixedKind, "2", expectFlag, second}, wantErr: stale},
+		{name: "edit of the removed entry", args: []string{editCmdName, hFirst, "First, reworded."}, wantCode: 1, wantErr: missing, wantFile: afterRemoval},
+		{name: "edit --replace of the removed entry", args: []string{editCmdName, hFirst, replaceFlag, ".", withFlag, "!"}, wantCode: 1, wantErr: missing, wantFile: afterRemoval},
+		{name: "remove of the removed entry", args: []string{removeCmdName, hFirst}, wantCode: 1, wantErr: missing, wantFile: afterRemoval},
+		{name: "edit of the second entry", args: []string{editCmdName, hSecond, "Second, reworded."}, wantFile: "## [Unreleased]\n\n### Fixed\n\n- Second, reworded.\n- Third.\n"},
+		{name: "edit --replace of the second entry", args: []string{editCmdName, hSecond, replaceFlag, "Second", withFlag, "2nd"}, wantFile: "## [Unreleased]\n\n### Fixed\n\n- 2nd.\n- Third.\n"},
+		{name: "remove of the second entry", args: []string{removeCmdName, hSecond}, wantFile: "## [Unreleased]\n\n### Fixed\n\n- Third.\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
 			writeFiles(t, dir, map[string]string{changelogFile: three})
 			t.Chdir(dir)
 			var stdout, stderr bytes.Buffer
-			if code := run([]string{removeCmdName, fixedKind, "1", expectFlag, "First"}, testEnv(strings.NewReader(""), &stdout, &stderr, time.Now)); code != 0 {
+			if code := run([]string{removeCmdName, hFirst}, testEnv(strings.NewReader(""), &stdout, &stderr, time.Now)); code != 0 {
 				t.Fatalf("remove exit = %d, stderr = %q", code, &stderr)
 			}
+			stderr.Reset()
 			code := run(tt.args, testEnv(strings.NewReader(""), &stdout, &stderr, time.Now))
 			got, err := os.ReadFile(changelogFile)
-			if code != 1 || !strings.HasPrefix(stderr.String(), tt.wantErr) || err != nil || string(got) != afterRemoval {
-				t.Errorf("exit = %d, stderr = %q, file = %q, %v, want exit 1, %q and file %q", code, &stderr, got, err, tt.wantErr, afterRemoval)
+			if code != tt.wantCode || !strings.HasPrefix(stderr.String(), tt.wantErr) || (tt.wantErr == "" && stderr.Len() != 0) || err != nil || string(got) != tt.wantFile {
+				t.Errorf("exit = %d, stderr = %q, file = %q, %v, want exit %d, %q and file %q", code, &stderr, got, err, tt.wantCode, tt.wantErr, tt.wantFile)
 			}
 		})
 	}
@@ -367,16 +410,22 @@ func TestRun_write(t *testing.T) {
 
 const searchLog = "## [Unreleased]\n\n### Added\n\n- Dead link detection in docs.\n\n### Fixed\n\n- A crash on empty files.\n  Continuation line.\n\n## [v0.5.0] - 2026-01-02\n\n### Added\n\n- Detects dead links.\n- Another thing entirely.\n\n### Fixed\n\n- Link checker crash.\n"
 
+var (
+	foundDetects = "v0.5.0 Added " + hDetects + ": Detects dead links.\n"
+	foundDead    = "Unreleased Added " + hDead + ": Dead link detection in docs.\n"
+	foundLink    = "v0.5.0 Fixed " + hLink + ": Link checker crash.\n"
+)
+
 var searchCases = []struct {
 	name, args, wantOut, wantErr string
 }{
-	{name: "unreleased and released matches", args: "search dead links", wantOut: "v0.5.0 Added 1: Detects dead links.\nUnreleased Added 1: Dead link detection in docs.\nv0.5.0 Fixed 1: Link checker crash.\n"},
-	{name: "a multi-line entry", args: "search crash --kind=fixed", wantOut: "v0.5.0 Fixed 1: Link checker crash.\nUnreleased Fixed 1: A crash on empty files.\n  Continuation line.\n"},
-	{name: "a kind", args: "search dead links --kind=added", wantOut: "v0.5.0 Added 1: Detects dead links.\nUnreleased Added 1: Dead link detection in docs.\n"},
-	{name: "a limit", args: "search dead links --limit=1", wantOut: "v0.5.0 Added 1: Detects dead links.\n"},
+	{name: "unreleased and released matches", args: "search dead links", wantOut: fmt.Sprint(foundDetects, foundDead, foundLink)},
+	{name: "a multi-line entry", args: "search crash --kind=fixed", wantOut: "v0.5.0 Fixed " + hLink + ": Link checker crash.\nUnreleased Fixed " + hCrash + ": A crash on empty files.\n  Continuation line.\n"},
+	{name: "a kind", args: "search dead links --kind=added", wantOut: foundDetects + foundDead},
+	{name: "a limit", args: "search dead links --limit=1", wantOut: foundDetects},
 	{name: "limit zero", args: "search dead --limit=0", wantErr: "changelog: error: --limit must be at least 1"},
 	{name: "no match", args: "search zebra"},
-	{name: "a typo", args: "search dead lnks --kind=added", wantOut: "v0.5.0 Added 1: Detects dead links.\nUnreleased Added 1: Dead link detection in docs.\n"},
+	{name: "a typo", args: "search dead lnks --kind=added", wantOut: foundDetects + foundDead},
 	{name: "stop words only", args: "search the and", wantErr: "changelog: error: the query has no searchable words"},
 	{name: "an unknown kind", args: "search dead --kind=bogus", wantErr: "changelog: error: --kind must be one of"},
 }

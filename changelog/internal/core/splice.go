@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -61,26 +62,42 @@ func checkEntry(entry string) (string, error) {
 	return entry, nil
 }
 
-func verified(changed []byte, want []string, kind string, n int, entry string) ([]byte, error) {
+func verified(changed []byte, want []string, kind, entry string) ([]byte, string, error) {
+	hash := entryHash(kind, entry)
+	var found []Entry
 	if section, ok := Parse(changed).Find("unreleased"); ok {
 		for _, k := range section.Kinds {
-			if strings.EqualFold(k.Name, kind) && len(k.Entries) >= n {
-				e := k.Entries[n-1]
-				if e.Text(changed) == entry && slices.Equal(outline(changed, e.Offset), want) {
-					return changed, nil
+			for _, e := range k.Entries {
+				if e.Hash == hash {
+					found = append(found, e)
 				}
 			}
 		}
 	}
-	return nil, fmt.Errorf("the entry %q would not be entry %d under %s in Unreleased with everything else unchanged, it would be read as part of other content, such as an unclosed code fence or comment", entry, n, kind)
+	switch {
+	case len(found) == 1 && found[0].Text(changed) == entry && slices.Equal(outline(changed, found[0].Offset), want):
+		return changed, hash, nil
+	case len(found) > 1:
+		return nil, "", fmt.Errorf("the entry %q would have the hash %s, as another entry of Unreleased does, so none of them could be named: it repeats that entry or, rarely, collides with it", entry, hash)
+	}
+	return nil, "", fmt.Errorf("the entry %q would not be an entry under %s in Unreleased with everything else unchanged, it would be read as part of other content, such as an unclosed code fence or comment", entry, kind)
 }
 
-func unreleasedEntry(source []byte, kind string, n int) (Kind, Entry, error) {
-	section, ok := Parse(source).Find("unreleased")
+func unreleasedEntry(source []byte, hash string) (Kind, Entry, error) {
+	changelog := Parse(source)
+	section, ok := changelog.Find("unreleased")
 	if !ok {
 		return Kind{}, Entry{}, fmt.Errorf("there is no Unreleased section")
 	}
-	return section.Entry(kind, n)
+	k, e, err := section.Entry(hash)
+	if errors.Is(err, errNoEntry) {
+		for _, other := range changelog.Sections {
+			if _, _, found := other.Entry(hash); !errors.Is(found, errNoEntry) {
+				return Kind{}, Entry{}, fmt.Errorf("entry %s is in %s, and only Unreleased can be edited", hash, other.Label)
+			}
+		}
+	}
+	return k, e, err
 }
 
 func outline(source []byte, skip int) []string {

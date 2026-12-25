@@ -32,7 +32,7 @@ func (c Cmd) Run() error {
 		return err
 	}
 	for _, m := range matches[:min(len(matches), c.Limit)] {
-		if _, err := fmt.Fprintf(c.Stdout, "%s %s %d: %s\n", m.Section, m.Kind, m.Number, m.Text); err != nil {
+		if _, err := fmt.Fprintf(c.Stdout, "%s %s %s: %s\n", m.Section, m.Kind, m.Hash, m.Text); err != nil {
 			return err
 		}
 	}
@@ -41,7 +41,7 @@ func (c Cmd) Run() error {
 
 // Help returns the long help.
 func (Cmd) Help() string {
-	return `Print the entries under the kinds of all sections that match the words, best first, as <section> <kind> <number>: <text>; the number is the one show prints.
+	return `Print the entries under the kinds of all sections that match the words, best first, as <section> <kind> <hash>: <text>; the hash is the one show prints.
 
 Matching ignores case, stop words and word endings, and rarer words rank higher. A query word that no entry has matches its nearest spellings instead, within one edit for words of 4 to 6 letters and two for 7 or more, where swapping neighbouring letters is one edit; a word with a digit always matches exactly. No match prints nothing and exits 0; a query without searchable words is an error.`
 }

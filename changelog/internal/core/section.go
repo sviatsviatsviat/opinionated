@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -30,21 +31,33 @@ func (s Section) Only(kind string) []Section {
 	return parts
 }
 
-// Entry returns entry n of the first heading of kind in the section, ignoring case, with that heading.
-func (s Section) Entry(kind string, n int) (Kind, Entry, error) {
-	name, _, err := canonicalKind(kind)
-	if err != nil {
-		return Kind{}, Entry{}, err
+var errNoEntry = errors.New("no entry")
+
+// Entry returns the one entry of the section that has the hash, with its kind. It is an error when none or more than one has it.
+func (s Section) Entry(hash string) (Kind, Entry, error) {
+	if !validHash(hash) {
+		return Kind{}, Entry{}, badHash(hash)
 	}
+	var kinds []Kind
+	var entries []Entry
 	for _, k := range s.Kinds {
-		if strings.EqualFold(k.Name, name) {
-			if n < 1 || n > len(k.Entries) {
-				return Kind{}, Entry{}, fmt.Errorf("no entry %d under %s in %s, it has %d", n, name, s.Label, len(k.Entries))
+		for _, e := range k.Entries {
+			if e.Hash == hash {
+				kinds, entries = append(kinds, k), append(entries, e)
 			}
-			return k, k.Entries[n-1], nil
 		}
 	}
-	return Kind{}, Entry{}, fmt.Errorf("no %s in %s", name, s.Label)
+	switch len(entries) {
+	case 0:
+		return Kind{}, Entry{}, fmt.Errorf("%w %s in %s; the hash of an entry changes when it is edited and a removed entry has none, so take the current one from show or search", errNoEntry, hash, s.Label)
+	case 1:
+		return kinds[0], entries[0], nil
+	}
+	lines := make([]string, len(entries))
+	for i, e := range entries {
+		lines[i] = fmt.Sprint(e.Line)
+	}
+	return Kind{}, Entry{}, fmt.Errorf("%d entries in %s have the hash %s, on lines %s: entries of the same kind and text cannot be told apart, and neither can the rare entries whose hashes collide, so change one of them in the file by hand", len(entries), s.Label, hash, strings.Join(lines, ", "))
 }
 
 // Raw returns the body as written, trimmed, with one final newline, or "" when it is empty.
@@ -56,8 +69,8 @@ func (s Section) Raw(source []byte) string {
 	return fmt.Sprintf("%s\n", text)
 }
 
-// Numbered returns the Raw body with each entry's list marker replaced by its number, "1.", "2.".
-func (s Section) Numbered(source []byte) string {
+// Labeled returns the Raw body with each entry's list marker replaced by its hash and a colon, "kbtqs:".
+func (s Section) Labeled(source []byte) string {
 	text, offset := s.body(source)
 	if len(text) == 0 {
 		return ""
@@ -67,7 +80,7 @@ func (s Section) Numbered(source []byte) string {
 	for _, kind := range s.Kinds {
 		for _, e := range kind.Entries {
 			out.Write(text[last : e.Offset-offset])
-			fmt.Fprintf(&out, "%d.", e.Number)
+			fmt.Fprintf(&out, "%s:", e.Hash)
 			last = e.Offset - offset + 1
 		}
 	}
@@ -87,4 +100,8 @@ func (s Section) body(source []byte) ([]byte, int) {
 		skip += eol + 1
 	}
 	return bytes.TrimRight(raw[skip:], " \t\r\n"), s.start + skip
+}
+
+func badHash(ref string) error {
+	return fmt.Errorf("%q is not an entry hash: entries are named by the %d lowercase letters that show, search, add and edit print before an entry, not by number", ref, hashLength)
 }

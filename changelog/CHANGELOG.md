@@ -8,19 +8,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
-- `edit <kind> <n> --replace <old> --with <new>` replaces a part of an Unreleased entry instead of all of it. The old text must occur exactly once in the entry, as written in the file, otherwise nothing changes and the error says how often it was found, with the entry the number names; an empty `--with` deletes it. `-` reads the entry, `--replace` or `--with` from stdin, for text with backticks, but only one of them.
-- `show --kind=<kind> --entry=<n>` prints one entry, as `<n>. <text>`, or with `--raw` its text without the list marker, which `edit` reads from stdin as it is when the entry is one line. A number that does not exist is an error; `--entry` without `--kind` too. Continuation lines and nested content come as written.
 - `add` and `edit` print a warning to stderr when the entry they leave is longer than 400 characters, advising to split it into entries that each say one change or one step the user must take, and still write it and exit 0. The limit is fixed. The skill says to give each step of a migration its own entry.
+- Every entry has a hash that names it for `edit` and `remove`: five lowercase letters such as `kbtqs`, calculated from the kind and the text of the entry whenever it is needed and never written to the changelog. It is the same on every platform and in every version, and equal for texts that `add` calls a repeat, as line breaks and runs of spaces do not count.
+- `edit <hash> --replace <old> --with <new>` replaces a part of an Unreleased entry instead of all of it. The old text must occur exactly once in the entry, as written in the file, otherwise nothing changes and the error says how often it was found; an empty `--with` deletes it. `-` reads the entry, `--replace` or `--with` from stdin, for text with backticks, but only one of them.
+- `show --entry=<hash>` prints one entry of a section, as `<hash>: <text>`, or with `--raw` its text without the list marker, which `edit` reads from stdin as it is when the entry is one line. The hash names the kind, so `--kind` with `--entry` is an error, and a hash that no entry of the section has is too. Continuation lines and nested content come as written.
 
 ### Changed
 
-- **Breaking:** every `edit` and `remove` requires `--expect <text>`, text the entry must contain, as written in the file. A number that shifted after an earlier removal used to change or remove another entry and exit 0; now the command fails, changes nothing and shows the entry the number names. Add `--expect` with a distinctive part of the entry to every such call, `edit --replace` included.
-- `add` and `edit` print the entry as it is now, as `<kind> <n>: <text>`, and `remove` the one that is gone, as `removed <kind> <n>: <text>`, on stdout. The text is on one line, cut to 72 characters with `…`, and `n` is the number for the next `edit` or `remove`, so `show` is not needed to find it. These commands printed nothing before: a script that expects empty output from them must change.
-- **Breaking:** `check` reports an entry under Unreleased that repeats an earlier entry of its kind, as `entry 2 under Added repeats entry 1`, so a file with such a repeat now fails. Remove the repeat with `remove`; releases are not checked.
+- **Breaking:** `edit` and `remove` take the hash of the entry instead of its kind and number, as `edit <hash> <entry>` and `remove <hash>`. Take the hash from `show`, `search`, `add` or `edit`. A number, an unknown hash, the hash of a release entry and a hash that two entries have are errors that change nothing, so a script that passes `added 2` must pass a hash, and the error says so.
+- **Breaking:** `show` marks each entry with its hash and a colon, as `kbtqs:`, where it numbered them `1.`, and `search` prints `<section> <kind> <hash>: <text>` where it printed the number. A script that reads these numbers must read hashes.
+- **Breaking:** `add`, `edit` and `remove` print the entry on stdout, as `added kbtqs: <text>`, `edited kbtqs -> added xmwpa: <text>` and `removed added xmwpa: <text>`, on one line cut to 72 characters with `…`. An edit changes the hash, so `edit` shows the new one. These commands printed nothing before: a script that expects empty output must change.
+- **Breaking:** `check` reports an entry under Unreleased that repeats an earlier entry of its kind, as `entry kbtqs under Added has the hash of an earlier entry, ...`, so a file with such a repeat now fails. Neither entry can be named by `edit` and `remove`: remove the repeat by hand. Releases are not checked.
 
 ### Fixed
 
-- `add` refuses an entry whose text is already under the same kind of Unreleased, exits 1, changes nothing and names the existing one, as `the entry is already there as added 1: First entry.`. It used to add it again, so a command that was run twice left the entry twice. The same text under another kind or in a release is still accepted.
+- `edit` and `remove` no longer change or remove another entry than the one meant. A number that had shifted after an earlier `remove` named the next entry and the command exited 0. A hash names the content, so the one taken before the removal still names its entry, and the hash of a removed or edited entry names nothing and changes nothing.
+- `add` refuses an entry whose text is already under the same kind of Unreleased, exits 1, changes nothing and names the existing one, as `the entry is already there as added kbtqs: First entry.`. `add` used to add it again. The same text under another kind or in a release is still accepted.
+- `edit` refuses a result that has the text of another entry of its kind under Unreleased, which would leave both without a name of their own: it exits 1, changes nothing and names the hash they would share.
 
 ## [v0.2.1] - 2026-12-24
 

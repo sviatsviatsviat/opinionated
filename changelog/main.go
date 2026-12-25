@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	_ "embed"
 	"io"
 	"os"
@@ -26,6 +27,7 @@ import (
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/show"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/version"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/commands/yank"
+	"github.com/sviatsviatsviat/opinionated/changelog/internal/core"
 	"github.com/sviatsviatsviat/opinionated/changelog/internal/npm"
 )
 
@@ -116,6 +118,9 @@ func run(args []string, env environment) int {
 	parsed, err := parser.Parse(args)
 	if helped {
 		return 0
+	}
+	if err != nil {
+		err = cmp.Or(core.LegacyArgs(args), err)
 	}
 	if err == nil {
 		err = parsed.Run()

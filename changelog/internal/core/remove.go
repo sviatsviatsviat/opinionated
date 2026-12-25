@@ -6,9 +6,9 @@ import (
 	"slices"
 )
 
-// Remove deletes entry n of kind under Unreleased, and the kind's heading with its last entry when nothing else is under it.
-func Remove(source []byte, kind string, n int) ([]byte, error) {
-	k, e, err := unreleasedEntry(source, kind, n)
+// Remove deletes the entry with the hash under Unreleased, and the kind's heading with its last entry when nothing else is under it.
+func Remove(source []byte, hash string) ([]byte, error) {
+	k, e, err := unreleasedEntry(source, hash)
 	if err != nil {
 		return nil, err
 	}
@@ -24,7 +24,7 @@ func Remove(source []byte, kind string, n int) ([]byte, error) {
 	}
 	removed := splice(source, from, to, "", nl, source[e.Offset])
 	if !slices.Equal(outline(removed, -1), outline(source, e.Offset)) {
-		return nil, fmt.Errorf("removing entry %d under %s would change other entries, as indented content below it would join the entry above", n, k.Name)
+		return nil, fmt.Errorf("removing entry %s under %s would change other entries, as indented content below it would join the entry above", hash, k.Name)
 	}
 	return removed, nil
 }
