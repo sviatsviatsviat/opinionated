@@ -1,4 +1,5 @@
 {
+  "base": "origin/main",
   "agentContext": {
     "enabled": true,
     "agentsImport": {
