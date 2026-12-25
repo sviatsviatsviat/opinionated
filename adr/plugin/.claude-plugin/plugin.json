@@ -1,7 +1,7 @@
 {
   "name": "adr",
-  "version": "0.0.0",
-  "description": "Check architecture decision records with the adr command.",
+  "version": "0.1.0",
+  "description": "Write, read and check architecture decision records with the adr command.",
   "author": {
     "name": "sviatsviatsviat",
     "url": "https://github.com/sviatsviatsviat"
