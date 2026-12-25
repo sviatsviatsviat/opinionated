@@ -63,14 +63,6 @@ func joinParts(parts []string, separator string) string {
 	return strings.Join(kept, separator)
 }
 
-func sectionText(r *Record, name SectionName) (string, bool) {
-	s, ok := sectionNamed(r, name)
-	if !ok {
-		return "", false
-	}
-	return string(r.source[s.Start:s.End]), true
-}
-
 func fullRecord(r *Record, supersededBy []int) string {
 	line := supersededLine(supersededBy)
 	if line == "" {

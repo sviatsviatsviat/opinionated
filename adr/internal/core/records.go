@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/sviatsviatsviat/opinionated/adr/internal/core/rank"
 )
 
 var fileName = regexp.MustCompile(`^(\d{4})-[a-z0-9]+(-[a-z0-9]+)*\.md$`)
@@ -175,4 +177,51 @@ func slugOf(title string) string {
 		}
 	}
 	return slug.String()
+}
+
+// Search returns the sections that match the words of query, best first, by
+// place among equals. A title is searched with the outcome, else the first section.
+func (s *Records) Search(query string) ([]Match, error) {
+	var found []Match
+	var texts []string
+	for _, r := range s.records {
+		shown := r.Title
+		if shown == "" {
+			shown = r.Name
+		}
+		titled := titledSection(r)
+		for _, section := range r.Sections {
+			text, _ := sectionText(r, section.Name)
+			prefix := ""
+			if section.Name == titled && r.Title != "" {
+				prefix = r.Title + "\n"
+			}
+			found = append(found, Match{Number: r.Number, Section: section.Name, Title: shown})
+			texts = append(texts, prefix+text)
+		}
+	}
+	ranked, err := rank.Rank(query, texts)
+	if err != nil {
+		return nil, err
+	}
+	matches := make([]Match, len(ranked))
+	for i, n := range ranked {
+		matches[i] = found[n]
+	}
+	return matches, nil
+}
+
+func titledSection(r *Record) SectionName {
+	if _, ok := sectionNamed(r, outcomeName); ok || len(r.Sections) == 0 {
+		return outcomeName
+	}
+	return r.Sections[0].Name
+}
+
+func sectionText(r *Record, name SectionName) (string, bool) {
+	s, ok := sectionNamed(r, name)
+	if !ok {
+		return "", false
+	}
+	return string(r.source[s.Start:s.End]), true
 }
