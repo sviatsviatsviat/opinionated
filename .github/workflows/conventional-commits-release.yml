@@ -1,0 +1,16 @@
+name: conventional-commits release
+
+permissions: {}
+
+on:
+  push:
+    tags:
+      - "conventional-commits/v*"
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tool: conventional-commits

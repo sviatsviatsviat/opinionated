@@ -6,6 +6,7 @@ Each top-level folder is a self-contained project with its own README, changelog
 
 - [adr](adr/README.md): a CLI that writes, reads and checks the architecture decision records of a project, for coding agents.
 - [changelog](changelog/README.md): a CLI that reads, searches, checks and edits Keep a Changelog files, for coding agents.
+- [conventional-commits](conventional-commits/README.md): a CLI that checks a commit message against the Conventional Commits format, for the `commit-msg` hook and coding agents.
 - [gopinionated-lint](gopinionated-lint/README.md): Go linters, as golangci-lint plugins and standalone commands, and module-wide analyzers.
 - [yeslint](yeslint/README.md): ESLint rules and a recommended flat config for JavaScript and TypeScript.
 

@@ -38,7 +38,7 @@ add_release() {
     local version=$1 target=$2 stage=$tmp/stage
     mkdir -p "$stage" "$RELEASES/$version"
     printf '#!/bin/sh\necho %s %s\n' "$version" "$target" >"$stage/conventional-commits"
-    tar -C "$stage" -czf "$RELEASES/$version/adr_${version}_${target}.tar.gz" conventional-commits
+    tar -C "$stage" -czf "$RELEASES/$version/conventional-commits_${version}_${target}.tar.gz" conventional-commits
     (cd "$RELEASES/$version" && sha256sum ./*.tar.gz >sha256sums.txt)
 }
 add_release v0.1.0 linux_amd64
@@ -78,12 +78,12 @@ expect_installed "$HOME/.local/bin/conventional-commits" 'v0.1.0 linux_amd64'
 expect_failure 'unsupported OS MINGW64_NT' TEST_OS=MINGW64_NT
 expect_failure 'unsupported architecture riscv64' TEST_ARCH=riscv64
 expect_failure 'cannot download' CONVENTIONAL_COMMITS_VERSION=v9.9.9
-cp "$RELEASES"/v0.1.0/adr_v0.1.0_linux_{amd64,arm64}.tar.gz
-expect_failure 'sha256sums.txt has no entry for adr_v0.1.0_linux_arm64.tar.gz' CONVENTIONAL_COMMITS_VERSION=v0.1.0 TEST_ARCH=aarch64
+cp "$RELEASES"/v0.1.0/conventional-commits_v0.1.0_linux_{amd64,arm64}.tar.gz
+expect_failure 'sha256sums.txt has no entry for conventional-commits_v0.1.0_linux_arm64.tar.gz' CONVENTIONAL_COMMITS_VERSION=v0.1.0 TEST_ARCH=aarch64
 mkdir -p "$tmp/taken/conventional-commits"
 expect_failure "$tmp/taken/conventional-commits is a directory" CONVENTIONAL_COMMITS_INSTALL_DIR="$tmp/taken"
 
-printf 'x' >>"$RELEASES/v0.2.0/adr_v0.2.0_linux_amd64.tar.gz"
-expect_failure 'checksum mismatch for adr_v0.2.0_linux_amd64.tar.gz'
+printf 'x' >>"$RELEASES/v0.2.0/conventional-commits_v0.2.0_linux_amd64.tar.gz"
+expect_failure 'checksum mismatch for conventional-commits_v0.2.0_linux_amd64.tar.gz'
 printf '[{"tag_name": "yeslint/v9.0.0"}]\n' >"$RELEASES/releases.json"
 expect_failure 'cannot find the newest release; set CONVENTIONAL_COMMITS_VERSION'

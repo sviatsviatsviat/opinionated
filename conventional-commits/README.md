@@ -50,6 +50,17 @@ exec conventional-commits check --scopes=ci,deps,agents <"$1"
 
 Commit it, for example as `.githooks/commit-msg` with the executable bit, and run `git config core.hooksPath .githooks` once in each clone. To check a commit already made: `git log -1 --format=%B | conventional-commits check`.
 
+## Use with Claude Code
+
+The plugin `conventional-commits` of the marketplace `opinionated`, which is this repository, has the skill that tells a coding agent the format, the types, how to word a subject and a body, and when to add a `BREAKING CHANGE:` footer. Add it to a project with two commands, run in the project:
+
+```sh
+claude plugin marketplace add sviatsviatsviat/opinionated@marketplace/v3 --scope=project
+claude plugin install conventional-commits@opinionated --scope=project
+```
+
+Skip the first command when the project already uses `marketplace/v3` or a newer one, for example for `changelog` or `adr`: it replaces the pin of the marketplace in `.claude/settings.json`, an older pin as well as a newer one. Commit that file; everyone else who works on the project runs the second command once too, as the settings alone do not install the plugin. Restart Claude Code to load it. The skill runs no command, so it needs no permission for the tool: the `commit-msg` hook runs the check.
+
 ## Development
 
 Run these from the repository root:
@@ -57,6 +68,8 @@ Run these from the repository root:
 - `./conventional-commits/scripts/check.sh` is the full check: tests, vet, lint with the `gopinionated-lint` plugins, `deadcode`, `deadexport`, `cohesion` and `jscpd`, and `changelog check` on the changelog. It prints nothing on success, except the `commentchurn` warnings, which do not fail it. It needs `origin/main`.
 - `./conventional-commits/scripts/doctor.sh` tells whether the tools the check and the contribution workflow need are installed; it installs none.
 - `./conventional-commits/scripts/build.sh` builds `conventional-commits/conventional-commits`, the binary, to try it by hand.
+
+`plugin/` is the Claude Code plugin `conventional-commits` of the marketplace `opinionated`. Its version in `plugin/.claude-plugin/plugin.json` is that of the tool, which `conventional-commits version` prints: raise it in the pull request of a release, as Claude Code updates the plugin only when it changes. A release whose tag is not `conventional-commits/v` and this version is refused, as is one whose marketplace entry, `metadata.version` or `requiredMarketplace` disagree, or whose `marketplace/vN` is on another commit; [the root README](../README.md#releasing-a-tool-with-a-plugin) has the steps. The same commit adds the entry `conventional-commits` to `../.claude-plugin/marketplace.json` at that tag, and `requiredMarketplace` in `main.go` is the first marketplace version that lists this release. A test checks that, once the marketplace lists `conventional-commits`, it is not older than that and the entry is at the tag of the plugin's version.
 
 ## Changelog
 

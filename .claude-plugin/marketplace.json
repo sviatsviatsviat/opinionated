@@ -6,7 +6,7 @@
     "url": "https://github.com/sviatsviatsviat"
   },
   "metadata": {
-    "version": "2"
+    "version": "3"
   },
   "plugins": [
     {
@@ -27,6 +27,16 @@
         "url": "sviatsviatsviat/opinionated",
         "path": "changelog/plugin",
         "ref": "changelog/v0.4.0"
+      }
+    },
+    {
+      "name": "conventional-commits",
+      "description": "Write commit messages in the Conventional Commits format that the conventional-commits command checks.",
+      "source": {
+        "source": "git-subdir",
+        "url": "sviatsviatsviat/opinionated",
+        "path": "conventional-commits/plugin",
+        "ref": "conventional-commits/v0.1.0"
       }
     }
   ]

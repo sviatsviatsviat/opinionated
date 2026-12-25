@@ -66,7 +66,7 @@ if [ -z "$version" ]; then
     [ -n "$version" ] || fail 'cannot find the newest release; set CONVENTIONAL_COMMITS_VERSION'
 fi
 
-archive="adr_${version}_${os}_${arch}.tar.gz"
+archive="conventional-commits_${version}_${os}_${arch}.tar.gz"
 base="https://github.com/$repo/releases/download/conventional-commits/$version"
 
 printf 'Downloading conventional-commits %s for %s/%s\n' "$version" "$os" "$arch"
