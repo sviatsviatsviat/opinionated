@@ -1,0 +1,12 @@
+{
+  "name": "conventional-commits",
+  "version": "0.0.0",
+  "description": "Write commit messages in the Conventional Commits format that the conventional-commits command checks.",
+  "author": {
+    "name": "sviatsviatsviat",
+    "url": "https://github.com/sviatsviatsviat"
+  },
+  "homepage": "https://github.com/sviatsviatsviat/opinionated/tree/main/conventional-commits",
+  "repository": "https://github.com/sviatsviatsviat/opinionated",
+  "license": "Apache-2.0"
+}

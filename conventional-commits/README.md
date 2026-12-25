@@ -1,0 +1,59 @@
+# conventional-commits
+
+A small CLI that checks a commit message against the Conventional Commits format, for coding agents and the `commit-msg` hook of a project: the Go module `github.com/sviatsviatsviat/opinionated/conventional-commits`, released under the tags `conventional-commits/vX.Y.Z`.
+
+Agents write a commit subject wrong in small ways: no type, a type nobody uses, a scope the project does not have, a trailing period. `conventional-commits check` tells what is wrong.
+
+## Install
+
+With Go:
+
+```sh
+go install github.com/sviatsviatsviat/opinionated/conventional-commits@latest
+```
+
+## Commands
+
+`check` reads one commit message from stdin and prints each problem of its subject on stdout, one per line, then exits 1. It prints nothing and exits 0 when there is none. Any error, invalid usage included, prints `conventional-commits: error: ...` to stderr and exits 1.
+
+The subject is the first line that is neither blank nor starts with `#`, without trailing whitespace; the rest of the message is not read. It must be `<type>: <subject>` or `<type>(<scope>): <subject>`, with `!` before the colon for a breaking change. The type is one of `feat`, `fix`, `refactor`, `test`, `docs` and `chore`, and the subject does not end with a period. A subject that does not have the form is reported alone, since the other parts are unknown.
+
+```console
+$ printf 'feature(web): add a page.\n' | conventional-commits check --scopes=hook,ci
+commit message: type must be "feat", "fix", "refactor", "test", "docs" or "chore", not "feature"
+commit message: scope must be "hook" or "ci", not "web"
+commit message: subject must not end with a period
+```
+
+`--scopes=a,b` limits the scopes a commit may name; the flag may be repeated. A subject without a scope always passes, and without the flag any scope passes. An empty list or an empty name, as in `--scopes=` or `--scopes=a,,b`, is a usage error, since it would silently allow every scope.
+
+A subject that git writes itself passes: one that starts with `fixup! `, `squash! `, `amend! `, `Revert "` or `Reapply "`, or a merge that names a quoted ref, such as `Merge branch 'topic'`, `Merge remote-tracking branch 'origin/main'`, `Merge tag 'v1'` or `Merge commit 'abc'`, and their plurals for a merge of several. The quote is part of the match, so `Merge the two parsers` is refused.
+
+`version` prints the version as `vX.Y.Z`; a binary built between releases prints the last one. `help [<command>]` prints what `<command> --help` does, or an overview of all commands.
+
+## Use as a hook
+
+git passes the `commit-msg` hook the path of the message in `$1`, so a project's hook is one line, with its own scopes:
+
+```sh
+#!/bin/sh
+exec conventional-commits check --scopes=ci,deps,agents <"$1"
+```
+
+Commit it, for example as `.githooks/commit-msg` with the executable bit, and run `git config core.hooksPath .githooks` once in each clone. To check a commit already made: `git log -1 --format=%B | conventional-commits check`.
+
+## Development
+
+Run these from the repository root:
+
+- `./conventional-commits/scripts/check.sh` is the full check: tests, vet, lint with the `gopinionated-lint` plugins, `deadcode`, `deadexport`, `cohesion` and `jscpd`, and `changelog check` on the changelog. It prints nothing on success, except the `commentchurn` warnings, which do not fail it. It needs `origin/main`.
+- `./conventional-commits/scripts/doctor.sh` tells whether the tools the check and the contribution workflow need are installed; it installs none.
+- `./conventional-commits/scripts/build.sh` builds `conventional-commits/conventional-commits`, the binary, to try it by hand.
+
+## Changelog
+
+[CHANGELOG](CHANGELOG.md)
+
+## License
+
+[Apache 2.0](../LICENSE). The binary includes [Kong](https://github.com/alecthomas/kong), which parses the command line, under the MIT License.
