@@ -6,7 +6,15 @@ Agents write a commit subject wrong in small ways: no type, a type nobody uses, 
 
 ## Install
 
-With Go:
+On Linux or macOS, without Go. The script downloads the newest release for your machine, checks it against the release's `sha256sums.txt` and puts `conventional-commits` in `~/.local/bin`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sviatsviatsviat/opinionated/main/conventional-commits/install.sh | sh
+```
+
+Set `CONVENTIONAL_COMMITS_VERSION` (such as `v0.1.0`) to pick a release and `CONVENTIONAL_COMMITS_INSTALL_DIR` to pick the directory. On Windows, or to install by hand, download the archive and `sha256sums.txt` from the `conventional-commits/vX.Y.Z` release on the [releases page](https://github.com/sviatsviatsviat/opinionated/releases), verify the checksum and put `conventional-commits` or `conventional-commits.exe` on your `PATH`.
+
+With Go, install from source instead:
 
 ```sh
 go install github.com/sviatsviatsviat/opinionated/conventional-commits@latest
