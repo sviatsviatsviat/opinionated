@@ -46,3 +46,13 @@ func TestDir_Path(t *testing.T) {
 		t.Fatalf("Path = %q", got)
 	}
 }
+
+func TestDir_Read_file(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "decisions")
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := Dir(path).Read(); err == nil {
+		t.Fatalf("files = %v, err = nil; want an error for a file in place of the directory", files)
+	}
+}
