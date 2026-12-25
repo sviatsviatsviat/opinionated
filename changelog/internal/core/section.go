@@ -30,6 +30,23 @@ func (s Section) Only(kind string) []Section {
 	return parts
 }
 
+// Entry returns entry n of the first heading of kind in the section, ignoring case, with that heading.
+func (s Section) Entry(kind string, n int) (Kind, Entry, error) {
+	name, _, err := canonicalKind(kind)
+	if err != nil {
+		return Kind{}, Entry{}, err
+	}
+	for _, k := range s.Kinds {
+		if strings.EqualFold(k.Name, name) {
+			if n < 1 || n > len(k.Entries) {
+				return Kind{}, Entry{}, fmt.Errorf("no entry %d under %s in %s, it has %d", n, name, s.Label, len(k.Entries))
+			}
+			return k, k.Entries[n-1], nil
+		}
+	}
+	return Kind{}, Entry{}, fmt.Errorf("no %s in %s", name, s.Label)
+}
+
 // Raw returns the body as written, trimmed, with one final newline, or "" when it is empty.
 func (s Section) Raw(source []byte) string {
 	text, _ := s.body(source)

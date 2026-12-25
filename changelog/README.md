@@ -24,11 +24,12 @@ go install github.com/sviatsviatsviat/opinionated/changelog@latest
 
 `--file` sets the changelog's path before any command; it defaults to `CHANGELOG.md` in the current directory. Any error, invalid usage included, prints `changelog: error: ...` to stderr and exits 1; invalid usage or an impossible edit leaves the file as it was. The commands that write print nothing on success.
 
-`show [<version>]` prints the body of a section, Unreleased by default, without its heading and trailing link definitions. Each entry's list marker is replaced with its number, `1.`, `2.`, restarting in every kind, so that an entry can be named by number; nothing else changes. `--raw` prints the body as written, for release notes. `--kind=<kind>` prints only the `###` heading of that kind and what is under it. An empty section or an absent kind prints nothing, and an absent section is an error. The version ignores case and a leading `v`.
+`show [<version>]` prints the body of a section, Unreleased by default, without its heading and trailing link definitions. Each entry's list marker is replaced with its number, `1.`, `2.`, restarting in every kind, so that an entry can be named by number; nothing else changes. `--raw` prints the body as written, for release notes. `--kind=<kind>` prints only the `###` heading of that kind and what is under it. `--kind=<kind> --entry=<n>` prints only that entry, as `<n>. <text>`, or with `--raw` its text alone, without the marker, so that an entry of one line goes to `edit` on stdin as it is; continuation lines and nested content come as written, and `edit` takes an entry of one line only. A number that does not exist, or a kind that is absent, is an error with `--entry`, as for `edit`. Without it, an empty section or an absent kind prints nothing. An absent section is an error. The version ignores case and a leading `v`.
 
 ```sh
 changelog show
 changelog show --kind=added
+changelog show --kind=added --entry=3 --raw
 changelog show v0.1.0 --raw
 ```
 
