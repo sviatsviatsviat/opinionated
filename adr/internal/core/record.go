@@ -14,11 +14,12 @@ type Record struct {
 	// Sections are those that the record has, in the order of the file.
 	Sections []Section
 
-	source    []byte
-	noHTML    []byte
-	noCode    []byte
-	items     []item
-	arguments []argument
+	source               []byte
+	titleStart, titleEnd int
+	noHTML               []byte
+	noCode               []byte
+	items                []item
+	arguments            []argument
 }
 
 // Mention is a number of a record that a line of this one names.

@@ -82,6 +82,11 @@ const (
 	secondRecord = "0002-b.md"
 	badFileName  = "must be a file named NNNN-title-with-dashes.md"
 	prosCons     = "## Pros and Cons of the Options"
+
+	storeRecord      = "0001-store-sessions.md"
+	sameNumberRecord = "0001-b.md"
+	thirdRecord      = "0003-c.md"
+	newTitle         = "New"
 )
 
 func filesOf(records map[string]string) []File {
@@ -140,12 +145,12 @@ func TestRecords_Check_valid(t *testing.T) {
 		records map[string]string
 	}{
 		{name: "records numbered from 0001, one superseding the other", records: map[string]string{
-			"0001-store-sessions.md": valid,
-			"0002-move-sessions.md":  strings.Replace(valid, "\n## Context", "\nSupersedes ADR-0001\n\n## Context", 1),
+			storeRecord:             valid,
+			"0002-move-sessions.md": strings.Replace(valid, "\n## Context", "\nSupersedes ADR-0001\n\n## Context", 1),
 		}},
 		{name: "a sentence that names another record", records: map[string]string{
-			"0001-store-sessions.md": valid,
-			"0002-move-sessions.md":  strings.Replace(valid, "\n## Context", "\nSupersedes ADR-0001.\n\n## Context", 1),
+			storeRecord:             valid,
+			"0002-move-sessions.md": strings.Replace(valid, "\n## Context", "\nSupersedes ADR-0001.\n\n## Context", 1),
 		}},
 		{name: "the template once it is filled in", records: map[string]string{"0001-filled.md": fillTemplate(template)}},
 		{name: "technology names, data files, code examples and web pages", records: map[string]string{firstRecord: valid + `
@@ -153,6 +158,7 @@ We use Node.js and three.js with package.json, ` + "`await save()`" + ` and
 [the docs](https://nodejs.org/api/modules.html). <!-- src/hidden.ts -->
 `}},
 		{name: "headings and placeholders in code and comments", records: map[string]string{firstRecord: valid + "\n```md\n## Considered Options\n{x}\n```\n\n<!--\n## Decision Outcome\n{y}\n-->\n"}},
+		{name: "optional consequences of the outcome", records: map[string]string{firstRecord: valid, secondRecord: withConsequences}},
 		{name: "a Status line is ordinary text", records: map[string]string{firstRecord: strings.Replace(valid, "\n## Context", "\nStatus: accepted\n\n## Context", 1)}},
 	}
 	for _, tt := range tests {
@@ -180,11 +186,11 @@ func TestRecords_Check_unfilledTemplate(t *testing.T) {
 }
 
 func TestRecords_Check_names(t *testing.T) {
-	files := filesOf(map[string]string{firstRecord: valid, "0001-b.md": valid, "Sessions.md": valid})
+	files := filesOf(map[string]string{firstRecord: valid, sameNumberRecord: valid, "Sessions.md": valid})
 	files = append(files, File{Name: "backend"}, File{Name: "0003-link.md", Data: []byte(firstRecord)})
 	slices.SortFunc(files, func(a, b File) int { return strings.Compare(a.Name, b.Name) })
 	want := []string{
-		at("0001-b.md", "number 0001 is already used by 0001-a.md"),
+		at(sameNumberRecord, "number 0001 is already used by 0001-a.md"),
 		at("0003-link.md", badFileName),
 		at("Sessions.md", badFileName),
 		at("backend", badFileName),
@@ -331,7 +337,7 @@ func TestRecords_Check_superseding(t *testing.T) {
 			want: []string{at(firstRecord, "supersedes ADR-0001, which is not older than this record")}},
 		{name: "a newer record", records: map[string]string{firstRecord: supersedes("Supersedes ADR-0002\n"), secondRecord: valid},
 			want: []string{at(firstRecord, "supersedes ADR-0002, which is not older than this record")}},
-		{name: "two older records, one line each", records: map[string]string{"0001-a.md": valid, "0002-b.md": valid, "0003-c.md": supersedes("Supersedes ADR-0001\nSupersedes ADR-0002\n")}},
+		{name: "two older records, one line each", records: map[string]string{firstRecord: valid, secondRecord: valid, thirdRecord: supersedes("Supersedes ADR-0001\nSupersedes ADR-0002\n")}},
 		{name: "words in a sentence", records: map[string]string{firstRecord: supersedes("This Supersedes ADR-0005 in part.\n")},
 			want: []string{at(firstRecord, "refers to ADR 0005, which does not exist")}},
 		{name: "a line below the first heading", records: map[string]string{firstRecord: valid + "\nSupersedes ADR-0001\n"}},
@@ -359,5 +365,117 @@ func TestRecords_Check_lines(t *testing.T) {
 	}
 	if !slices.Equal(findings, want) {
 		t.Fatalf("findings:\n%v\nwant:\n%v", findings, want)
+	}
+}
+
+func TestRecords_All_byNumber(t *testing.T) {
+	files := append(filesOf(map[string]string{thirdRecord: valid, firstRecord: valid, secondRecord: valid}), File{Name: "notes.txt", Regular: true})
+	var names []string
+	for _, r := range ParseRecords(files).All() {
+		names = append(names, r.Name)
+	}
+	if want := []string{firstRecord, secondRecord, thirdRecord}; !slices.Equal(names, want) {
+		t.Fatalf("All = %q, want %q", names, want)
+	}
+}
+
+func TestRecords_SupersededBy(t *testing.T) {
+	supersedes := func(lines string) string {
+		return strings.Replace(valid, "\n## Context", fmt.Sprintf("\n%s\n## Context", lines), 1)
+	}
+	s := ParseRecords(filesOf(map[string]string{
+		firstRecord: valid,
+		"0002-b.md": supersedes("Supersedes ADR-0001\n"),
+		thirdRecord: supersedes("Supersedes ADR-0001\nSupersedes ADR-0002\n"),
+		"0004-d.md": supersedes("Supersedes ADR-0004\nSupersedes ADR-0009\n"),
+		"0005-e.md": supersedes("Supersedes ADR-0001\nSupersedes ADR-0001\n"),
+		"0006-f.md": strings.Replace(valid, "\n## Context", "\nSee also Supersedes ADR-0003.\n\n## Context", 1),
+	}))
+	tests := []struct {
+		number int
+		want   []int
+	}{{1, []int{2, 3, 5}}, {2, []int{3}}, {3, nil}, {4, nil}, {9, nil}}
+	for _, tt := range tests {
+		if got := s.SupersededBy(tt.number); !slices.Equal(got, tt.want) {
+			t.Errorf("SupersededBy(%d) = %v, want %v", tt.number, got, tt.want)
+		}
+	}
+}
+
+func TestRecords_New(t *testing.T) {
+	tests := []struct {
+		name       string
+		records    map[string]string
+		title      string
+		supersedes int
+		wantName   string
+		wantHead   string
+		wantErr    string
+	}{
+		{name: "the first record", title: "Store sessions", wantName: storeRecord, wantHead: "# Store sessions\n\n## Context"},
+		{name: "after the highest number, leaving a gap as it is", records: map[string]string{"0002-a.md": valid, "0005-b.md": valid}, title: "Next", wantName: "0006-next.md", wantHead: "# Next\n"},
+		{name: "punctuation and capitals", title: "Use Go 1.25: yes/no?", wantName: "0001-use-go-1-25-yes-no.md", wantHead: "# Use Go 1.25: yes/no?\n"},
+		{name: "spaces and lines collapse", title: "  a \n b  ", wantName: "0001-a-b.md", wantHead: "# a b\n"},
+		{name: "non-ASCII letters are left out of the name only", title: "Zażółć", wantName: "0001-za.md", wantHead: "# Zażółć\n"},
+		{name: "nothing usable for a name", title: "日本語", wantErr: `the title "日本語" has no letter a-z or digit to name the file by`},
+		{name: "an empty title", title: " ", wantErr: `the title "" has no letter a-z or digit to name the file by`},
+		{name: "superseding", records: map[string]string{firstRecord: valid}, title: newTitle, supersedes: 1, wantName: "0002-new.md", wantHead: "# New\n\nSupersedes ADR-0001\n\n## Context"},
+		{name: "superseding a record that does not exist", records: map[string]string{firstRecord: valid}, title: newTitle, supersedes: 3, wantErr: "cannot supersede ADR-0003: no record is numbered 0003"},
+		{name: "superseding in an empty directory", title: newTitle, supersedes: 1, wantErr: "cannot supersede ADR-0001: no record is numbered 0001"},
+		{name: "a repeated number", records: map[string]string{firstRecord: valid, sameNumberRecord: valid}, title: newTitle, wantName: "0002-new.md", wantHead: "# New\n"},
+		{name: "no number left", records: map[string]string{"9999-a.md": valid}, title: newTitle, wantErr: "all numbers up to 9999 are used"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			file, err := ParseRecords(filesOf(tt.records)).New(template, tt.title, tt.supersedes)
+			if tt.wantErr != "" {
+				if err == nil || err.Error() != tt.wantErr {
+					t.Fatalf("error = %v, want %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || file.Name != tt.wantName || !file.Regular || !strings.HasPrefix(string(file.Data), tt.wantHead) {
+				t.Fatalf("New = %q, %v, %v; want %q starting %q", file.Name, string(file.Data[:min(len(file.Data), 60)]), err, tt.wantName, tt.wantHead)
+			}
+			if _, rest, _ := strings.Cut(template, "\n"); !strings.HasSuffix(string(file.Data), rest) {
+				t.Fatalf("the rest of the template changed: %q", file.Data)
+			}
+		})
+	}
+}
+
+func TestRecords_New_checkedAndListed(t *testing.T) {
+	first, err := ParseRecords(nil).New(template, "Store sessions", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.Data = []byte(fillTemplate(string(first.Data)))
+	second, err := ParseRecords([]File{first}).New(template, "Move sessions", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.Data = []byte(fillTemplate(string(second.Data)))
+	both := ParseRecords([]File{first, second})
+	wantProblems(t, render(both.Check()), nil)
+	if by := both.SupersededBy(1); !slices.Equal(by, []int{2}) {
+		t.Fatalf("SupersededBy(1) = %v", by)
+	}
+}
+
+func TestSlugOf(t *testing.T) {
+	tests := []struct{ title, want string }{
+		{"Store sessions in files", "store-sessions-in-files"},
+		{"  Use  Go 1.25: yes/no? ", "use-go-1-25-yes-no"},
+		{"Zażółć gęślą", "za-g-l"},
+		{"Café", "caf"},
+		{"---a---", "a"},
+		{"日本語", ""},
+		{"!!!", ""},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		if got := slugOf(tt.title); got != tt.want {
+			t.Errorf("slugOf(%q) = %q, want %q", tt.title, got, tt.want)
+		}
 	}
 }

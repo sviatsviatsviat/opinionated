@@ -16,6 +16,21 @@ go install github.com/sviatsviatsviat/opinionated/adr@latest
 
 `--dir` sets the directory of the records before any command; it defaults to `docs/decisions`. A directory that does not exist has no records. Any error, invalid usage included, prints `adr: error: ...` to stderr and exits 1.
 
+`new <title>` creates the next record from the template, and the directory when there is none, and prints its path. The number is one above the highest in the directory, from 0001. The file is named after the ASCII letters and digits of the title in lower case, each other run of characters becoming one dash (`Store sessions: in files!` gives `0001-store-sessions-in-files.md`); a title with no such letter or digit is an error, and so is a file that already exists, which is never overwritten. `--supersedes=<number>` writes the line `Supersedes ADR-0002` under the title, and fails when there is no such record. The template is not filled in: write the text of the record in the file, and `check` finds what is missing.
+
+A number is written as `2`, `0002` or `ADR-0002`, here and in `show`.
+
+`list` prints a line for each record, by number, with the number, the title, the path and, where a newer record says it replaces this one, `superseded by 0005` (or `0005, 0006`), separated by tabs. A file that is not named `NNNN-title-with-dashes.md` is left out, a record with problems is listed with what can be read of it, and a number that two files have is listed twice.
+
+```console
+$ adr list
+0001	Store sessions in files	docs/decisions/0001-store-sessions-in-files.md	superseded by 0003
+0002	Use SQLite	docs/decisions/0002-use-sqlite.md
+0003	Move sessions to a database	docs/decisions/0003-move-sessions-to-a-database.md
+```
+
+`show <number>` prints a record as written in the file. By default that is the title, `superseded by 0003` where a newer record replaces it, and the `## Decision Outcome` with its `### Consequences`: what was decided, without the context, the options and their arguments. `--section=<names>` prints only the sections you name, separated by commas: `context`, `options` (the list of considered options), `outcome`, `consequences` (the `### Consequences` of the outcome with what follows it, which `outcome` leaves out) or `arguments` (the pros and cons of each option). `--section` begins with the `superseded by` line where it applies. `--full` prints the file as written, with the `superseded by` line under the title where it applies (on top when the record has no title); a record that nothing supersedes is printed exactly as written. It is an error when there is no record with the number, when two files have it (both are named), and when the record lacks a section you asked for.
+
 `check` prints each problem as `<file>:<line>: <problem>` and exits 1 when there is any; it prints nothing when all is right or there are no records. It needs no git. A problem of a file name or of the numbering has no line, and one of the whole record is on line 1. A record is a file named `NNNN-title-with-dashes.md`; a directory, a link and a file of another name are reported. It reports:
 
 - a number that two files have, and a number below the highest one that no file has;

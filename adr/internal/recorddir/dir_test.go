@@ -1,6 +1,8 @@
 package recorddir
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -54,5 +56,18 @@ func TestDir_Read_file(t *testing.T) {
 	}
 	if files, err := Dir(path).Read(); err == nil {
 		t.Fatalf("files = %v, err = nil; want an error for a file in place of the directory", files)
+	}
+}
+
+func TestDir_Create(t *testing.T) {
+	dir := Dir(filepath.Join(t.TempDir(), "docs", "decisions"))
+	if err := dir.Create("0001-a.md", []byte("a")); err != nil {
+		t.Fatalf("in a missing directory: %v", err)
+	}
+	if err := dir.Create("0001-a.md", []byte("b")); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("an existing file: err = %v, want it to exist", err)
+	}
+	if got, err := os.ReadFile(dir.Path("0001-a.md")); err != nil || string(got) != "a" {
+		t.Fatalf("the file = %q, %v; want it untouched", got, err)
 	}
 }

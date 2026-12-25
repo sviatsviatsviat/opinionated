@@ -53,3 +53,19 @@ func (d Dir) Read() ([]File, error) {
 	}
 	return files, nil
 }
+
+// Create writes a new file called name, and the directory when it does not
+// exist. It fails when the file exists.
+func (d Dir) Create(name string, data []byte) error {
+	if err := os.MkdirAll(string(d), 0o750); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(d.Path(name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(data); err != nil {
+		return errors.Join(err, file.Close())
+	}
+	return file.Close()
+}

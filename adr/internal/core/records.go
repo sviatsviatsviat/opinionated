@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -35,6 +36,12 @@ func ParseRecords(files []File) *Records {
 		}
 		s.records = append(s.records, parseRecord(f.Name, number, f.Data))
 	}
+	slices.SortStableFunc(s.records, func(a, b *Record) int {
+		if a.Number != b.Number {
+			return a.Number - b.Number
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
 	return s
 }
 
@@ -67,4 +74,105 @@ func (s *Records) missingNumbers() []Finding {
 		}
 	}
 	return findings
+}
+
+// All returns the records by number, and by file name when a number repeats.
+func (s *Records) All() []*Record {
+	return s.records
+}
+
+// Find returns the record with the number, and fails when none or several have it.
+func (s *Records) Find(number int) (*Record, error) {
+	var found []*Record
+	for _, r := range s.records {
+		if r.Number == number {
+			found = append(found, r)
+		}
+	}
+	switch len(found) {
+	case 0:
+		return nil, fmt.Errorf("no record is numbered %04d", number)
+	case 1:
+		return found[0], nil
+	}
+	names := make([]string, len(found))
+	for i, r := range found {
+		names[i] = r.Name
+	}
+	return nil, fmt.Errorf("number %04d is used by %s", number, strings.Join(names, " and "))
+}
+
+// SupersededBy returns the numbers of the newer records whose Supersedes line
+// names the record with that number, in ascending order.
+func (s *Records) SupersededBy(number int) []int {
+	var by []int
+	for _, r := range s.records {
+		named := slices.ContainsFunc(r.Supersedes, func(m Mention) bool { return m.Number == number })
+		if named && r.Number > number && !slices.Contains(by, r.Number) {
+			by = append(by, r.Number)
+		}
+	}
+	return by
+}
+
+// Show returns the record with the number as view says, ending with a newline.
+func (s *Records) Show(number int, view View) (string, error) {
+	r, err := s.Find(number)
+	if err != nil {
+		return "", err
+	}
+	return showRecord(r, s.SupersededBy(number), view)
+}
+
+// New makes the next record from the template, numbered after the highest
+// number, with the title and, when supersedes is not 0, a Supersedes line.
+func (s *Records) New(template, title string, supersedes int) (File, error) {
+	title = collapsed(title)
+	slug := slugOf(title)
+	if slug == "" {
+		return File{}, fmt.Errorf("the title %q has no letter a-z or digit to name the file by", title)
+	}
+	if supersedes > 0 {
+		if _, err := s.Find(supersedes); err != nil {
+			return File{}, fmt.Errorf("cannot supersede ADR-%04d: %w", supersedes, err)
+		}
+	}
+	next := 1
+	for _, r := range s.records {
+		next = max(next, r.Number+1)
+	}
+	if next > 9999 {
+		return File{}, errors.New("all numbers up to 9999 are used")
+	}
+	return File{Name: fmt.Sprintf("%04d-%s.md", next, slug), Regular: true, Data: []byte(draft(template, title, supersedes))}, nil
+}
+
+func draft(template, title string, supersedes int) string {
+	// The template starts with its title line; the rest is kept as it is.
+	_, rest, _ := strings.Cut(template, "\n")
+	var text strings.Builder
+	fmt.Fprintf(&text, "# %s\n", title)
+	if supersedes > 0 {
+		fmt.Fprintf(&text, "\nSupersedes ADR-%04d\n", supersedes)
+	}
+	text.WriteString(rest)
+	return text.String()
+}
+
+func slugOf(title string) string {
+	// ASCII letters and digits in lower case, one dash for each other run of characters.
+	var slug strings.Builder
+	dash := false
+	for _, c := range strings.ToLower(title) {
+		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
+			if dash && slug.Len() > 0 {
+				slug.WriteByte('-')
+			}
+			slug.WriteRune(c)
+			dash = false
+		} else {
+			dash = true
+		}
+	}
+	return slug.String()
 }
