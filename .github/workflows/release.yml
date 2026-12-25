@@ -1,0 +1,205 @@
+name: release
+
+# The release of a tool with a Claude Code plugin, started by a short workflow per
+# tool on the tags <tool>/v*, such as changelog-release.yml. The caller must grant
+# contents: write. Everything is checked and built before anything is published.
+on:
+  workflow_call:
+    inputs:
+      tool:
+        description: Folder of the tool, which is also its binary, its tag prefix and the name of its plugin
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      marketplace_tag: ${{ steps.verify.outputs.marketplace_tag }}
+    env:
+      TOOL: ${{ inputs.tool }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Require a tool and its tag
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" != tag ]] || [[ ! "$TOOL" =~ ^[a-z][a-z0-9-]*$ ]] || [[ "$TAG" != "${TOOL}/v"* ]]; then
+            echo "refusing to release ${TAG} as ${TOOL}: want a tag ${TOOL}/vX.Y.Z" >&2
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require tag on main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$TAG" origin/main; then
+            echo "refusing to release ${TAG}: commit is not on origin/main" >&2
+            git rev-parse --short "$TAG" origin/main >&2
+            exit 1
+          fi
+
+      # The tag of the tool, the version of its plugin, the entry of the marketplace
+      # and the marketplace version it requires; and that marketplace/vN is free.
+      - name: Require the versions to agree
+        id: verify
+        run: |
+          set -euo pipefail
+          bash .github/scripts/verify-release.sh "$TOOL" "$TAG" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: ${{ inputs.tool }}/go.mod
+          cache-dependency-path: ${{ inputs.tool }}/go.sum
+
+      # The tag is <tool>/vX.Y.Z; <tool>/CHANGELOG.md heads the section [vX.Y.Z].
+      # Read by the changelog of this commit, which every tool is released with.
+      - name: Extract release notes
+        run: |
+          set -euo pipefail
+          mkdir -p "${TOOL}/dist"
+          (cd changelog && go run . --file "../${TOOL}/CHANGELOG.md" show "${TAG#"${TOOL}"/}" --raw) > "${TOOL}/dist/notes.md"
+          if ! grep -q '[^[:space:]]' "${TOOL}/dist/notes.md"; then
+            echo "empty changelog section for ${TAG}" >&2
+            exit 1
+          fi
+
+      # The licenses of what the binary contains travel with it.
+      - name: Collect third-party licenses
+        working-directory: ${{ inputs.tool }}
+        run: |
+          set -euo pipefail
+          go mod download
+          {
+            echo "The ${TOOL} binary contains Go and the modules below, under their own licenses."
+            printf '\n==== Go\n\n'
+            cat "$(go env GOROOT)/LICENSE"
+          } > dist/THIRD_PARTY_NOTICES
+          modules=$(go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' . | sort -u)
+          while read -r path version dir; do
+            license=$(find "$dir" -maxdepth 1 -type f \( -name 'LICENSE*' -o -name 'COPYING*' \))
+            if [[ -z "$license" ]]; then
+              echo "no license file in ${path}" >&2
+              exit 1
+            fi
+            printf '\n==== %s %s\n\n' "$path" "$version" >> dist/THIRD_PARTY_NOTICES
+            cat "$license" >> dist/THIRD_PARTY_NOTICES
+          done <<< "$modules"
+
+      # install.sh depends on the archive names, the tool's entry at the
+      # archive root and the sha256sums.txt format built here; change them together.
+      - name: Build release binaries
+        working-directory: ${{ inputs.tool }}
+        run: |
+          set -euo pipefail
+          version="${TAG#"${TOOL}"/}"
+          dist="${PWD}/dist"
+          targets=(
+            linux/amd64
+            linux/arm64
+            darwin/amd64
+            darwin/arm64
+            windows/amd64
+          )
+          for target in "${targets[@]}"; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            bin="$TOOL"
+            if [[ "$os" == windows ]]; then
+              bin="${TOOL}.exe"
+            fi
+            stage="$(mktemp -d)"
+            GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "${stage}/${bin}" .
+            cp ../LICENSE dist/THIRD_PARTY_NOTICES "$stage"
+            files=("$bin" LICENSE THIRD_PARTY_NOTICES)
+            if [[ "$os" == windows ]]; then
+              (cd "$stage" && zip -q "${dist}/${TOOL}_${version}_${os}_${arch}.zip" "${files[@]}")
+            else
+              tar -C "$stage" -czf "${dist}/${TOOL}_${version}_${os}_${arch}.tar.gz" "${files[@]}"
+            fi
+            rm -rf "$stage"
+          done
+          (
+            cd "$dist"
+            sha256sum ./*.tar.gz ./*.zip > sha256sums.txt
+          )
+
+      - name: Upload release files
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release
+          path: |
+            ${{ inputs.tool }}/dist/*.tar.gz
+            ${{ inputs.tool }}/dist/*.zip
+            ${{ inputs.tool }}/dist/sha256sums.txt
+            ${{ inputs.tool }}/dist/notes.md
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TOOL: ${{ inputs.tool }}
+      TAG: ${{ github.ref_name }}
+      MARKETPLACE_TAG: ${{ needs.build.outputs.marketplace_tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: release
+          path: dist
+
+      # On the commit of the tag, as the plugin entries of the marketplace point
+      # at tags of their own releases. It asks for the tag now, not as the checks
+      # saw it, as a re-run of this job after a failed release reuses their result:
+      # a tag on this commit is kept, one on another commit stops the release.
+      - name: Tag the marketplace
+        run: |
+          set -euo pipefail
+          repo="repos/${GITHUB_REPOSITORY}"
+          if ref=$(gh api "${repo}/git/ref/tags/${MARKETPLACE_TAG}" --jq '.object.type + " " + .object.sha' 2>/dev/null); then
+            read -r type sha <<< "$ref"
+            if [[ "$type" == tag ]]; then
+              sha=$(gh api "${repo}/git/tags/${sha}" --jq .object.sha)
+            fi
+            if [[ "$sha" != "$GITHUB_SHA" ]]; then
+              echo "refusing to release ${TAG}: ${MARKETPLACE_TAG} is already on ${sha}, not on ${GITHUB_SHA}" >&2
+              exit 1
+            fi
+            echo "${MARKETPLACE_TAG} is already on this commit"
+          else
+            gh api --method POST "${repo}/git/refs" -f "ref=refs/tags/${MARKETPLACE_TAG}" -f "sha=${GITHUB_SHA}" > /dev/null
+          fi
+
+      - name: Publish GitHub Release
+        run: |
+          set -euo pipefail
+          version="${TAG#"${TOOL}"/}"
+          prerelease_args=()
+          if [[ "$version" == *-* ]]; then
+            prerelease_args+=(--prerelease)
+          fi
+          assets=(dist/*.tar.gz dist/*.zip dist/sha256sums.txt)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+            gh release edit "$TAG" --notes-file dist/notes.md "${prerelease_args[@]}"
+          else
+            gh release create "$TAG" "${assets[@]}" \
+              --title "$TAG" \
+              --notes-file dist/notes.md \
+              "${prerelease_args[@]}"
+          fi
