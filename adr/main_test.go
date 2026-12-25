@@ -2,14 +2,20 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/alecthomas/kong"
 )
 
 const (
@@ -596,5 +602,265 @@ func TestSearch_twoFilesWithOneNumber(t *testing.T) {
 	stdout, stderr, code := runIn(t, files, searchCmd, "zebras")
 	if want := "0001 context: Alpha\n0001 context: Beta\n"; stdout != want || stderr != "" || code != 0 {
 		t.Fatalf("stdout = %q, stderr = %q, exit %d; want %q", stdout, stderr, code, want)
+	}
+}
+
+const (
+	installCmd   = "install"
+	claudeCmd    = "claude"
+	doctorCmd    = "doctor"
+	skillFile    = "plugin/skills/adr/SKILL.md"
+	marketplace  = "../.claude-plugin/marketplace.json"
+	unreleased   = "0.0.0"
+	scopeProject = "--scope=project"
+	noRecords    = "ok    docs/decisions has no records"
+	okPath       = "ok    adr is on PATH (/bin/adr)"
+)
+
+func ownVersion(t *testing.T) string {
+	t.Helper()
+	var manifest struct{ Version string }
+	if err := json.Unmarshal(pluginManifest, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	return manifest.Version
+}
+
+func runWith(t *testing.T, dir string, env environment, args ...string) (stdout, stderr string, code int) {
+	t.Helper()
+	t.Chdir(dir)
+	var out, errOut bytes.Buffer
+	env.stdout, env.stderr = &out, &errOut
+	code = run(args, env)
+	return filepath.ToSlash(out.String()), errOut.String(), code
+}
+
+func TestInstallClaude(t *testing.T) {
+	var calls []string
+	env := environment{
+		readSettings: func() ([]byte, error) { return nil, fs.ErrNotExist },
+		claude: func(command *exec.Cmd) ([]byte, error) {
+			calls = append(calls, strings.Join(command.Args, " "))
+			return nil, nil
+		},
+	}
+	stdout, stderr, code := runWith(t, t.TempDir(), env, installCmd, claudeCmd)
+	want := []string{
+		fmt.Sprintf("claude plugin marketplace add sviatsviatsviat/opinionated@marketplace/v%d %s", requiredMarketplace, scopeProject),
+		"claude plugin install adr@opinionated " + scopeProject,
+		"claude plugin update adr@opinionated " + scopeProject,
+	}
+	if code != 0 || stdout != "" || stderr != "" || !slices.Equal(calls, want) {
+		t.Fatalf("exit = %d, stdout = %q, stderr = %q, ran %q, want exit 0, no output and %q", code, stdout, stderr, calls, want)
+	}
+}
+
+func TestInstallClaude_failure(t *testing.T) {
+	env := environment{
+		readSettings: func() ([]byte, error) { return []byte("{"), nil },
+		claude:       func(*exec.Cmd) ([]byte, error) { t.Error("claude ran"); return nil, nil },
+	}
+	if _, stderr, code := runWith(t, t.TempDir(), env, installCmd, claudeCmd); code != 1 || !strings.HasPrefix(stderr, "adr: error: .claude/settings.json: ") {
+		t.Fatalf("exit = %d, stderr = %q, want exit 1 and the error of the settings", code, stderr)
+	}
+}
+
+func TestInstallClaude_optionAsSource(t *testing.T) {
+	env := environment{
+		readSettings: func() ([]byte, error) {
+			return []byte(`{"extraKnownMarketplaces": {"opinionated": {"source": {"source": "url", "url": "-o"}}}}`), nil
+		},
+		claude: func(*exec.Cmd) ([]byte, error) { t.Error("claude ran"); return nil, nil },
+	}
+	want := "adr: error: .claude/settings.json: the source of the opinionated marketplace starts with \"-\": \"-o\"\n"
+	if _, stderr, code := runWith(t, t.TempDir(), env, installCmd, claudeCmd); code != 1 || stderr != want {
+		t.Fatalf("exit = %d, stderr = %q, want exit 1 and %q", code, stderr, want)
+	}
+}
+
+func okPlugin(detail string) string {
+	return fmt.Sprintf("ok    the Claude Code plugin is installed (%s)", detail)
+}
+
+func TestDoctor(t *testing.T) {
+	own := ownVersion(t)
+	const (
+		noPlugin = "FAIL  the Claude Code plugin is not installed for this directory; install it with: adr install claude"
+		failed   = "FAIL  docs/decisions does not pass check; list the problems with the check command"
+	)
+	for _, tt := range []struct {
+		name      string
+		files     map[string]string
+		args      []string
+		plugins   string
+		missing   bool
+		wantCode  int
+		wantLines []string
+	}{
+		{name: "all ok", files: map[string]string{storeFile: record}, wantLines: []string{"ok    docs/decisions passes check", okPath, okPlugin(own)}},
+		{name: "records elsewhere", files: map[string]string{"records/0001-store.md": record}, args: []string{"--dir=records"}, wantLines: []string{"ok    records passes check", okPath, okPlugin(own)}},
+		{name: "no records and a newer plugin", plugins: `[{"id": "adr@opinionated", "version": "99.0.0", "enabled": true}]`,
+			wantLines: []string{noRecords, okPath, okPlugin(fmt.Sprintf("99.0.0, newer than adr %s, which can be updated", own))}},
+		{name: "a record with problems", files: map[string]string{storeFile: "# x\n"}, wantCode: 1, wantLines: []string{failed, okPath, okPlugin(own)}},
+		{name: "a gap in the numbers", files: map[string]string{"docs/decisions/0002-store.md": record}, wantCode: 1, wantLines: []string{failed, okPath, okPlugin(own)}},
+		{name: "records that cannot be read", files: map[string]string{"docs/decisions": "x"}, wantCode: 1, wantLines: []string{"FAIL  docs/decisions cannot be read (", okPath, okPlugin(own)}},
+		{name: "not on PATH", missing: true, wantCode: 1, wantLines: []string{noRecords,
+			"FAIL  adr is not on PATH; install it as https://github.com/sviatsviatsviat/opinionated/blob/main/adr/README.md#install says", okPlugin(own)}},
+		{name: "no plugin", plugins: "[]", wantCode: 1, wantLines: []string{noRecords, okPath, noPlugin}},
+		{name: "an older plugin", plugins: `[{"id": "adr@opinionated", "version": "0.0.0-old", "enabled": true}]`, wantCode: 1,
+			wantLines: []string{noRecords, okPath, fmt.Sprintf("FAIL  the Claude Code plugin is 0.0.0-old but adr is %s; use: adr install claude", own)}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			populate(t, dir, tt.files)
+			plugins := tt.plugins
+			if plugins == "" {
+				plugins = fmt.Sprintf(`[{"id": "adr@opinionated", "version": %q, "enabled": true}]`, own)
+			}
+			env := environment{
+				lookPath: func(string) (string, error) {
+					if tt.missing {
+						return "", errors.New("not found")
+					}
+					return "/bin/adr", nil
+				},
+				claude: func(command *exec.Cmd) ([]byte, error) {
+					if got := strings.Join(command.Args, " "); got != "claude plugin list --json" {
+						t.Errorf("ran %s", got)
+					}
+					return []byte(plugins), nil
+				},
+			}
+			stdout, stderr, code := runWith(t, dir, env, append(tt.args, doctorCmd)...)
+			lines := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n")
+			if code != tt.wantCode || stderr != "" || len(lines) != len(tt.wantLines) {
+				t.Fatalf("exit = %d, stdout = %q, stderr = %q, want exit %d and %d lines", code, stdout, stderr, tt.wantCode, len(tt.wantLines))
+			}
+			for i, want := range tt.wantLines {
+				if !strings.HasPrefix(lines[i], want) {
+					t.Errorf("line %d = %q, want it to start with %q", i, lines[i], want)
+				}
+			}
+		})
+	}
+}
+
+func TestHelp_installAndDoctor(t *testing.T) {
+	for _, command := range [][]string{{installCmd}, {installCmd, claudeCmd}, {doctorCmd}} {
+		t.Run(strings.Join(command, " "), func(t *testing.T) {
+			dir := t.TempDir()
+			want, _, _ := runWith(t, dir, environment{}, append(slices.Clone(command), "--help")...)
+			stdout, stderr, code := runWith(t, dir, environment{}, append([]string{"help"}, command...)...)
+			if code != 0 || want == "" || stdout != want || stderr != "" {
+				t.Fatalf("exit = %d, stdout = %q, stderr = %q, want stdout %q", code, stdout, stderr, want)
+			}
+		})
+	}
+}
+
+func marketplaceProblems(source, pluginVersion string) []string {
+	// Until the release the plugin is at 0.0.0 and the marketplace lists no adr,
+	// as it must not name a tag that does not exist.
+	var parsed struct {
+		Metadata struct{ Version string }
+		Plugins  []struct {
+			Name   string
+			Source struct{ Source, Path, Ref string }
+		}
+	}
+	if err := json.Unmarshal([]byte(source), &parsed); err != nil {
+		return []string{err.Error()}
+	}
+	for _, plugin := range parsed.Plugins {
+		if plugin.Name != "adr" {
+			continue
+		}
+		var problems []string
+		if version, err := strconv.Atoi(parsed.Metadata.Version); err != nil || version < requiredMarketplace {
+			problems = append(problems, fmt.Sprintf("metadata.version = %q, want a whole number of at least %d, the version this binary requires", parsed.Metadata.Version, requiredMarketplace))
+		}
+		if want := "adr/v" + pluginVersion; plugin.Source.Source != "git-subdir" || plugin.Source.Path != "adr/plugin" || plugin.Source.Ref != want {
+			problems = append(problems, fmt.Sprintf("source of adr = %+v, want git-subdir of adr/plugin at %s", plugin.Source, want))
+		}
+		return problems
+	}
+	if pluginVersion != unreleased {
+		return []string{fmt.Sprintf("the plugin is at %s, so the marketplace must list it at adr/v%[1]s", pluginVersion)}
+	}
+	return nil
+}
+
+func TestMarketplace_agreesWithThePlugin(t *testing.T) {
+	source, err := os.ReadFile(marketplace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if problems := marketplaceProblems(string(source), ownVersion(t)); len(problems) > 0 {
+		t.Error(strings.Join(problems, "\n"))
+	}
+}
+
+func TestMarketplaceProblems(t *testing.T) {
+	const released = "0.1.0"
+	file := func(version string, plugins ...string) string {
+		return fmt.Sprintf(`{"metadata": {"version": %q}, "plugins": [%s]}`, version, strings.Join(plugins, ","))
+	}
+	entry := func(ref string) string {
+		return fmt.Sprintf(`{"name": "adr", "source": {"source": "git-subdir", "path": "adr/plugin", "ref": %q}}`, ref)
+	}
+	other := `{"name": "changelog"}`
+	for _, tt := range []struct {
+		name, marketplace, pluginVersion string
+		want                             int
+	}{
+		{name: "before the release", marketplace: file("1", other), pluginVersion: unreleased},
+		{name: "after the release", marketplace: file(strconv.Itoa(requiredMarketplace), other, entry("adr/v0.1.0")), pluginVersion: released},
+		{name: "a newer marketplace", marketplace: file(strconv.Itoa(requiredMarketplace+1), other, entry("adr/v0.1.0")), pluginVersion: released},
+		{name: "released with an older marketplace", marketplace: file(strconv.Itoa(requiredMarketplace-1), other, entry("adr/v0.1.0")), pluginVersion: released, want: 1},
+		{name: "an entry at another tag", marketplace: file(strconv.Itoa(requiredMarketplace), entry("adr/v0.0.9")), pluginVersion: released, want: 1},
+		{name: "a released plugin without an entry", marketplace: file(strconv.Itoa(requiredMarketplace), other), pluginVersion: released, want: 1},
+		{name: "not JSON", marketplace: "{", pluginVersion: unreleased, want: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := marketplaceProblems(tt.marketplace, tt.pluginVersion); len(got) != tt.want {
+				t.Errorf("problems = %q, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSkill_namesEveryCommandButInstall(t *testing.T) {
+	skill, err := os.ReadFile(skillFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, command := range kong.Must(&app{}).Model.Children {
+		if command.Name != installCmd && !strings.Contains(string(skill), "adr "+command.Name) {
+			t.Errorf("the skill does not mention `adr %s`", command.Name)
+		}
+	}
+}
+
+func TestSkill_commandsParse(t *testing.T) {
+	skill, err := os.ReadFile(skillFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	words := regexp.MustCompile(`"[^"]*"|\S+`)
+	var commands []string
+	for _, span := range regexp.MustCompile("(?m)^    (adr .*)$|`(adr [^`]*)`").FindAllStringSubmatch(string(skill), -1) {
+		commands = append(commands, strings.TrimSpace(strings.SplitN(span[1]+span[2], " #", 2)[0]))
+	}
+	if len(commands) < 10 {
+		t.Fatalf("found only the commands %q in the skill", commands)
+	}
+	for _, command := range commands {
+		args := words.FindAllString(command, -1)[1:]
+		for i, arg := range args {
+			args[i] = strings.Trim(arg, `"`)
+		}
+		if _, err := kong.Must(&app{}).Parse(args); err != nil {
+			t.Errorf("`%s` in the skill does not parse: %v", command, err)
+		}
 	}
 }

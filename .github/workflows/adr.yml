@@ -35,7 +35,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          files=$(git diff --name-only "$BASE...HEAD" -- . ../.github/workflows/adr.yml)
+          files=$(git diff --name-only "$BASE...HEAD" -- . ../.claude-plugin/marketplace.json ../.github/workflows/adr.yml ../.github/workflows/release.yml ../.github/workflows/adr-release.yml ../.github/scripts/verify-release.sh ../.github/scripts/test-verify-release.sh)
           if [[ -n $files ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else

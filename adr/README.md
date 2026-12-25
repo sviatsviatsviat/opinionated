@@ -6,7 +6,15 @@ Agents write a decision record wrong in small ways: a number that repeats or ski
 
 ## Install
 
-With Go, install from source:
+On Linux or macOS, without Go. The script downloads the newest release for your machine, checks it against the release's `sha256sums.txt` and puts `adr` in `~/.local/bin`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sviatsviatsviat/opinionated/main/adr/install.sh | sh
+```
+
+Set `ADR_VERSION` (such as `v0.1.0`) to pick a release and `ADR_INSTALL_DIR` to pick the directory. On Windows, or to install by hand, download the archive and `sha256sums.txt` from the `adr/vX.Y.Z` release on the [releases page](https://github.com/sviatsviatsviat/opinionated/releases), verify the checksum and put `adr` or `adr.exe` on your `PATH`.
+
+With Go, install from source instead:
 
 ```sh
 go install github.com/sviatsviatsviat/opinionated/adr@latest
@@ -76,17 +84,43 @@ $ adr check git origin/main
 adr: warning: docs/decisions/0001-store-sessions.md: the branch changed an accepted decision record, which may alter a decision without a new one
 ```
 
+`install claude` installs the Claude Code plugin `adr` for the project in the current directory, from the marketplace version it requires, or from a newer pin the project keeps, which can list a newer plugin, or moves an installed one to it; [Use with Claude Code](#use-with-claude-code) says what it does.
+
+`doctor` prints one line per check, `ok` or `FAIL` with the fix, and exits 1 when any check fails: the records of `--dir` pass `check` (no records at all is fine), `adr` is on the `PATH`, and the Claude Code plugin is installed for the current directory, enabled and not older than `adr`. A newer plugin passes, and the line says that `adr` can be updated.
+
+```console
+$ adr doctor
+ok    docs/decisions passes check
+ok    adr is on PATH (/home/me/.local/bin/adr)
+ok    the Claude Code plugin is installed (0.1.0)
+```
+
 `version` prints the version of `adr` as `vX.Y.Z`; a binary built between releases prints the last one. `help [<command>]` prints what `<command> --help` does, or an overview of all commands.
+
+## Use with Claude Code
+
+In the directory where you start Claude Code, with `claude` on the `PATH`:
+
+```sh
+adr install claude
+adr doctor
+```
+
+This adds the marketplace `opinionated`, which is this repository, and its plugin `adr` to `.claude/settings.json`. The marketplace is pinned to the tag `marketplace/vN` with the version `N` that your `adr` requires, and it lists each plugin at the tag of its own release. A pin that is newer than `N` stays, so that tools with plugins do not move each other's; so does a pin to any other ref, such as a branch, which is your choice; an older pin, none and a pin to a tag `changelog/vX.Y.Z`, as `changelog` 0.3.0 and earlier set, move to `N`. A marketplace source in the settings that starts with `-` is refused, as `claude` would read it as an option. Commit that file. Everyone else who works on the project runs `adr install claude` once too, as the settings alone do not install the plugin. Restart Claude Code to load it.
+
+The plugin's skill holds the instructions the agent follows: to look for earlier decisions with `search`, `list` and `show` before deciding, to create a record with `new` and write the draft in its file, to run `check` and `check git origin/main`, never to edit an accepted record, and to supersede it whole by a newer one. What needs a record in your project belongs in its `AGENTS.md`. While it uses the skill, until your next message, Claude Code runs `adr` commands without asking for permission, so it may ask for permission to use the skill instead.
+
+Claude Code does not update the plugin by itself. Run `adr install claude` again after an update of `adr` and commit `.claude/settings.json`; `doctor` fails when the plugin is older than `adr`, and says that `adr` can be updated when the plugin is newer. A project that has `changelog` updates it to 0.4.0 or later before it adds `adr`: `changelog` 0.3.0 and earlier overwrite the pin, so they would move it back to a marketplace without `adr`.
 
 ## Development
 
 Run these from the repository root:
 
-- `./adr/scripts/check.sh` is the full check: tests, vet, lint with the `gopinionated-lint` plugins, `deadcode`, `deadexport`, `cohesion` and `jscpd`, and `changelog check` on the changelog. It prints nothing on success, except the `commentchurn` warnings, which do not fail it. It needs `origin/main`.
+- `./adr/scripts/check.sh` is the full check: tests, those of `install.sh` included, vet, lint with the `gopinionated-lint` plugins, `deadcode`, `deadexport`, `cohesion` and `jscpd`, and `changelog check` on the changelog. It prints nothing on success, except the `commentchurn` warnings, which do not fail it. It needs `origin/main`.
 - `./adr/scripts/doctor.sh` tells whether the tools the check and the contribution workflow need are installed; it installs none.
 - `./adr/scripts/build.sh` builds `adr/adr`, the binary, to try it by hand.
 
-`plugin/.claude-plugin/plugin.json` holds the version of the tool, which `adr version` prints.
+`plugin/` is the Claude Code plugin `adr` of the marketplace `opinionated`. Its version in `plugin/.claude-plugin/plugin.json` is that of the tool, which `adr version` prints: raise it in the pull request of a release, as Claude Code updates the plugin only when it changes. A release whose tag is not `adr/v` and this version is refused, as is one whose marketplace entry, `metadata.version` or `requiredMarketplace` disagree, or whose `marketplace/vN` is on another commit; [the root README](../README.md#releasing-a-tool-with-a-plugin) has the steps. The same commit adds the entry `adr` to `../.claude-plugin/marketplace.json` at that tag. The marketplace has a whole-number version of its own in `metadata.version`, written as a string as Claude Code requires, which goes up with each release of a tool that has a plugin and is tagged `marketplace/vN`; `requiredMarketplace` in `main.go` is the first one that lists this release, so it is the number the release is tagged with. A test checks that, once the marketplace lists `adr`, it is not older than that and the entry is at the tag of the plugin's version.
 
 ## Changelog
 
