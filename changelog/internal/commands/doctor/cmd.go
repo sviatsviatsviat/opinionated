@@ -39,7 +39,7 @@ func (c Cmd) Run() error {
 
 // Help returns the long help.
 func (Cmd) Help() string {
-	return `Print one line per check, ok or FAIL with a fix, and exit 1 when any fails: the changelog can be read and passes check, changelog is on PATH, and the Claude Code plugin is installed for the current directory, enabled and of the version of this binary.`
+	return `Print one line per check, ok or FAIL with a fix, and exit 1 when any fails: the changelog can be read and passes check, changelog is on PATH, and the Claude Code plugin is installed for the current directory, enabled and not older than this binary. A newer plugin passes, and its line says that changelog can be updated.`
 }
 
 func (c Cmd) checkChangelog() (string, string) {

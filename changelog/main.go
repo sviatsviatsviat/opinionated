@@ -50,6 +50,8 @@ Invalid usage or an impossible edit leaves the file as it was.`
 //go:embed plugin/.claude-plugin/plugin.json
 var pluginManifest []byte
 
+const requiredMarketplace = 1
+
 type app struct {
 	File    changelogfile.File `help:"path of the changelog" default:"CHANGELOG.md"`
 	Init    initcmd.Cmd        `cmd:"" help:"create the changelog with an empty Unreleased section"`
@@ -68,7 +70,7 @@ type app struct {
 }
 
 func main() {
-	env := environment{stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, now: time.Now, lookPath: exec.LookPath, claude: claude.Run}
+	env := environment{stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, now: time.Now, lookPath: exec.LookPath, claude: claude.Run, readSettings: func() ([]byte, error) { return os.ReadFile(filepath.Join(".claude", "settings.json")) }}
 	os.Exit(run(os.Args[1:], env))
 }
 
@@ -98,7 +100,7 @@ func run(args []string, env environment) int {
 	a.Remove.Deps = remove.Deps{Changelog: &a.File, Stdout: env.stdout}
 	a.Release.Deps = release.Deps{Changelog: &a.File, Now: env.now}
 	a.Yank.Deps = yank.Deps{Changelog: &a.File}
-	plugin := claude.Plugin{Run: env.claude, Manifest: pluginManifest}
+	plugin := claude.Plugin{Run: env.claude, Manifest: pluginManifest, Marketplace: requiredMarketplace, IsOlder: core.IsOlder, ReadSettings: env.readSettings}
 	a.Install.Claude.Deps = install.Deps{Install: plugin.Install}
 	a.Doctor.Deps = doctor.Deps{Changelog: &a.File, Stdout: env.stdout, LookPath: env.lookPath, CheckPlugin: plugin.Check, Fail: func() { failed = true }}
 	a.Version.Deps = version.Deps{Stdout: env.stdout, Version: plugin.Version}

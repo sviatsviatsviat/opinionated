@@ -5,11 +5,19 @@
     "name": "sviatsviatsviat",
     "url": "https://github.com/sviatsviatsviat"
   },
+  "metadata": {
+    "version": "1"
+  },
   "plugins": [
     {
       "name": "changelog",
       "description": "Keep a changelog with the changelog command.",
-      "source": "./changelog/plugin"
+      "source": {
+        "source": "git-subdir",
+        "url": "sviatsviatsviat/opinionated",
+        "path": "changelog/plugin",
+        "ref": "changelog/v0.3.0"
+      }
     }
   ]
 }

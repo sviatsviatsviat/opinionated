@@ -102,9 +102,9 @@ changelog release v0.2.0
 
 `yank <version>` marks a release as withdrawn: it adds ` [YANKED]` after the date in its heading and changes nothing else. The version ignores case and a leading `v`. A missing or already yanked release and a heading that is not a valid release heading are errors. Unpublishing the release is not done for you.
 
-`install claude` installs the Claude Code plugin `changelog` for the project in the current directory, of the same version as `changelog`, or moves an installed one to it; [Use with Claude Code](#use-with-claude-code) says what it does.
+`install claude` installs the Claude Code plugin `changelog` for the project in the current directory, from the marketplace version it requires, or from a newer pin the project keeps, which can list a newer plugin, or moves an installed one to it; [Use with Claude Code](#use-with-claude-code) says what it does.
 
-`doctor` prints one line per check, `ok` or `FAIL` with the fix, and exits 1 when any check fails: the changelog (`--file`) passes `check`, `changelog` is on the `PATH`, and the Claude Code plugin is installed for the current directory, enabled and of the same version as `changelog`.
+`doctor` prints one line per check, `ok` or `FAIL` with the fix, and exits 1 when any check fails: the changelog (`--file`) passes `check`, `changelog` is on the `PATH`, and the Claude Code plugin is installed for the current directory, enabled and not older than `changelog`. A newer plugin passes, and the line says that `changelog` can be updated.
 
 `version` prints the version of `changelog` as `vX.Y.Z`; a binary built between releases prints the last one. `help [<command>]` prints what `<command> --help` does, or an overview of all commands.
 
@@ -117,11 +117,11 @@ changelog install claude
 changelog doctor
 ```
 
-This adds the marketplace `opinionated`, which is this repository, and its plugin `changelog` to `.claude/settings.json`, at the release of your `changelog`. Commit that file. Everyone else who works on the project runs `changelog install claude` once too, as the settings alone do not install the plugin. Restart Claude Code to load it.
+This adds the marketplace `opinionated`, which is this repository, and its plugin `changelog` to `.claude/settings.json`. The marketplace is pinned to the tag `marketplace/vN` with the version `N` that your `changelog` requires, and it lists each plugin at the tag of its own release. A pin that is newer than `N` stays, so that tools with plugins do not move each other's; so does a pin to any other ref, such as a branch, which is your choice; an older pin, none and a pin to a tag `changelog/vX.Y.Z`, as `changelog` 0.3.0 and earlier set, move to `N`. Commit that file. Everyone else who works on the project runs `changelog install claude` once too, as the settings alone do not install the plugin. Restart Claude Code to load it.
 
 The plugin's skill holds the instructions the agent follows: what gets an entry, how to write it, and which commands to run. While it uses the skill, until your next message, Claude Code runs `changelog` commands without asking for permission, so it may ask for permission to use the skill instead.
 
-Claude Code does not update the plugin by itself. Run `changelog install claude` again after an update of `changelog` and commit the new release in `.claude/settings.json`; `doctor` tells when their versions differ. Someone with an older `changelog` updates it first, as `install claude` would move the project back.
+Claude Code does not update the plugin by itself. Run `changelog install claude` again after an update of `changelog` and commit `.claude/settings.json`; `doctor` fails when the plugin is older than `changelog`, and says that `changelog` can be updated when the plugin is newer. Update `changelog` to 0.4.0 or later before you add another tool's plugin from this marketplace: `changelog` 0.3.0 and earlier overwrite the pin, so they would move it back.
 
 ## Development
 
@@ -131,7 +131,7 @@ Run these from the repository root:
 - `./changelog/scripts/doctor.sh` tells whether the tools the check and the contribution workflow need are installed; it installs none.
 - `./changelog/scripts/build.sh` builds `changelog/changelog`, the binary, to try it by hand.
 
-`plugin/` is the Claude Code plugin `changelog` of the marketplace `opinionated`. Its version in `plugin/.claude-plugin/plugin.json` is that of the tool: raise it in the pull request of a release, as Claude Code updates the plugin only when it changes. A release whose tag is not `changelog/v` and this version is refused.
+`plugin/` is the Claude Code plugin `changelog` of the marketplace `opinionated`. Its version in `plugin/.claude-plugin/plugin.json` is that of the tool: raise it in the pull request of a release, as Claude Code updates the plugin only when it changes. A release whose tag is not `changelog/v` and this version is refused. The same commit points the entry `changelog` in `../.claude-plugin/marketplace.json` at that tag. The marketplace has a whole-number version of its own in `metadata.version`, written as a string as Claude Code requires, which goes up with each release of a tool that has a plugin and is tagged `marketplace/vN`; `requiredMarketplace` in `main.go` is the first one that lists this release, so it is the number the release is tagged with, and a test checks that the marketplace is not older than it and that the entry is at the tag of the plugin's version.
 
 ## Changelog
 
