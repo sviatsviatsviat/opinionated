@@ -55,7 +55,7 @@ type app struct {
 	Search  search.Cmd         `cmd:"" help:"find entries by words"`
 	Check   check.Cmd          `cmd:"" help:"check the changelog format"`
 	Add     add.Cmd            `cmd:"" help:"add an entry under Unreleased"`
-	Edit    edit.Cmd           `cmd:"" help:"replace the text of an Unreleased entry"`
+	Edit    edit.Cmd           `cmd:"" help:"replace an Unreleased entry, or a part of it"`
 	Remove  remove.Cmd         `cmd:"" help:"remove an Unreleased entry"`
 	Release release.Cmd        `cmd:"" help:"turn Unreleased into a release"`
 	Yank    yank.Cmd           `cmd:"" help:"mark a release as withdrawn"`
@@ -82,14 +82,17 @@ func main() {
 func run(args []string, env environment) int {
 	a := &app{}
 	helped, failed := false, false
+	text := func(arg string) (string, error) {
+		if arg != "-" {
+			return arg, nil
+		}
+		stdin, err := io.ReadAll(env.stdin)
+		return string(stdin), err
+	}
 	changeEntry := func(arg string, edit func(source []byte, entry string) ([]byte, error)) error {
-		entry := arg
-		if arg == "-" {
-			text, err := io.ReadAll(env.stdin)
-			if err != nil {
-				return err
-			}
-			entry = string(text)
+		entry, err := text(arg)
+		if err != nil {
+			return err
 		}
 		return a.File.Change(func(source []byte) ([]byte, error) { return edit(source, entry) })
 	}
@@ -98,7 +101,7 @@ func run(args []string, env environment) int {
 	a.Search.Deps = search.Deps{Changelog: &a.File, Stdout: env.stdout}
 	a.Check.Deps = check.Deps{Changelog: &a.File, Stdout: env.stdout, NpmVersion: func() (string, string, error) { return npm.Version(filepath.Dir(a.File.Path())) }, Fail: func() { failed = true }}
 	a.Add.Deps = add.Deps{ChangeEntry: changeEntry}
-	a.Edit.Deps = edit.Deps{ChangeEntry: changeEntry}
+	a.Edit.Deps = edit.Deps{Changelog: &a.File, Text: text}
 	a.Remove.Deps = remove.Deps{Changelog: &a.File}
 	a.Release.Deps = release.Deps{Changelog: &a.File, Now: env.now}
 	a.Yank.Deps = yank.Deps{Changelog: &a.File}

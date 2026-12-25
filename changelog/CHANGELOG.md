@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- `edit <kind> <n> --replace <old> --with <new>` replaces a part of an Unreleased entry instead of all of it. The old text must occur exactly once in the entry, as written in the file, otherwise nothing changes and the error says how often it was found; an empty `--with` deletes it. `-` reads the entry, `--replace` or `--with` from stdin, for text with backticks, but only one of them.
+
 ## [v0.2.1] - 2026-12-24
 
 ### Fixed
