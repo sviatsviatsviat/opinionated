@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [v0.1.0] - 2026-12-25
+
 ### Added
 
 - `adr check` prints each problem of the architecture decision records in `docs/decisions` as `<file>:<line>: <problem>` and exits 1 when there is any; it prints nothing when all is right or there are no records. A problem of a file name or of the numbering has no line.
@@ -24,3 +26,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `adr doctor` prints one line per check, `ok` or `FAIL` with the fix, and exits 1 when any fails: the records of `--dir` pass `check` (no records is fine), `adr` is on the `PATH`, and the Claude Code plugin is installed for the current directory, enabled and not older than `adr`. A newer plugin passes, and the line says that `adr` can be updated.
 - `install.sh` installs `adr` from a GitHub release on Linux and macOS without Go, after checking it against the release's `sha256sums.txt`. `ADR_VERSION` picks the release and `ADR_INSTALL_DIR` the directory.
 - `adr install claude` fails with exit 1, before it runs `claude`, when the marketplace source in `.claude/settings.json` starts with `-`, as `claude` would read it as an option.
+- Releases attach binaries for Linux, macOS and Windows, with the licenses of what they contain and a `sha256sums.txt`.
+- Before `adr` is added to a project that has `changelog`, update `changelog` to 0.4.0 or later: 0.3.0 and earlier move the pin of the marketplace back to their own release when they install their plugin, and that marketplace has no `adr`.
