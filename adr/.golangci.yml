@@ -95,7 +95,6 @@ linters:
             - "**/internal/core/**"
           allow:
             - bytes$
-            - crypto/sha256$
             - errors$
             - fmt$
             - math$
@@ -103,7 +102,6 @@ linters:
             - slices$
             - strings$
             - testing$
-            - time$
             - unicode$
             - unicode/utf8$
             - github.com/sviatsviatsviat/opinionated/adr/internal/core
@@ -118,9 +116,7 @@ linters:
             - errors$
             - fmt$
             - io$
-            - io/fs$
             - strings$
-            - time$
             - github.com/sviatsviatsviat/opinionated/adr/internal/core
         # Every other package under internal, a new one included.
         outside:
