@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- `install claude` pins the marketplace `opinionated` in `.claude/settings.json` to `marketplace/vN`, the marketplace version this `changelog` requires, where it pinned the tag of its own release `changelog/vX.Y.Z`. A pin to a newer marketplace version stays, as do pins to any other ref, such as a branch or a fork; an older pin, none and a pin to a `changelog/v*` tag move to the required one.
+- `doctor` fails when the Claude Code plugin is older than `changelog`, not when it differs, and a newer plugin passes with the line `the Claude Code plugin is installed (X, newer than changelog Y, which can be updated)`; the failure no longer says to update `changelog` first.
+- Before another tool with a plugin in this marketplace is added to a project, update `changelog` to this release: `changelog` 0.3.0 and earlier still move the pin of the marketplace to their own release when they install the plugin.
+- `install claude` fails on a `.claude/settings.json` that is not JSON, and the marketplace lists the plugin at the tag of its own release instead of the state of the repository.
+
 ## [v0.3.0] - 2026-12-25
 
 ### Added

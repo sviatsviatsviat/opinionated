@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,6 +47,7 @@ const (
 	showCmdName     = "show"
 	helpCmdName     = "help"
 	installCmdName  = "install"
+	claudeCmdName   = "claude"
 	kindAdded       = "--kind=added"
 	rawFlag         = "--raw"
 	release100      = "v1.0.0"
@@ -159,7 +161,7 @@ var runCases = []struct {
 }
 
 func testEnv(stdin io.Reader, stdout, stderr io.Writer, now func() time.Time) environment {
-	return environment{stdin: stdin, stdout: stdout, stderr: stderr, now: now, lookPath: func(string) (string, error) { return "/bin/changelog", nil }}
+	return environment{stdin: stdin, stdout: stdout, stderr: stderr, now: now, lookPath: func(string) (string, error) { return "/bin/changelog", nil }, readSettings: func() ([]byte, error) { return nil, fs.ErrNotExist }}
 }
 
 func writeFiles(t *testing.T, dir string, files map[string]string) {
@@ -503,9 +505,11 @@ var doctorCases = []struct {
 	{name: "the plugin of a deleted project", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "$OWN", "enabled": true, "projectPath": "$HERE/gone"}]`, wantCode: 1, wantLines: []string{
 		okChangelog, okPath, noPlugin}},
 	{name: "an older plugin for all projects before the current one", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "0.0.1", "scope": "user", "enabled": true}, {"id": "changelog@opinionated", "version": "$OWN", "scope": "project", "enabled": true, "projectPath": "$HERE"}]`, wantCode: 1, wantLines: []string{
-		okChangelog, okPath, "FAIL  the Claude Code plugin is 0.0.1 but changelog is $OWN; update changelog if it is older, then use: changelog install claude, then: claude plugin update changelog@opinionated --scope=user\n"}},
+		okChangelog, okPath, "FAIL  the Claude Code plugin is 0.0.1 but changelog is $OWN; use: changelog install claude, then: claude plugin update changelog@opinionated --scope=user\n"}},
+	{name: "a newer plugin", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "99.0.0", "scope": "project", "enabled": true, "projectPath": "$HERE"}]`, wantLines: []string{
+		okChangelog, okPath, "ok    the Claude Code plugin is installed (99.0.0, newer than changelog $OWN, which can be updated)\n"}},
 	{name: "an older plugin", files: cleanFiles, plugins: `[{"id": "changelog@opinionated", "version": "0.0.1", "scope": "project", "enabled": true, "projectPath": "$HERE"}]`, wantCode: 1, wantLines: []string{
-		okChangelog, okPath, "FAIL  the Claude Code plugin is 0.0.1 but changelog is $OWN; update changelog if it is older, then use: changelog install claude\n"}},
+		okChangelog, okPath, "FAIL  the Claude Code plugin is 0.0.1 but changelog is $OWN; use: changelog install claude\n"}},
 	{name: "a failing claude", files: cleanFiles, claudeErr: errFake, wantCode: 1, wantLines: []string{
 		okChangelog, okPath, "FAIL  the Claude Code plugin cannot be checked (fake error); "}},
 	{name: "a list that is not JSON", files: cleanFiles, plugins: "none", wantCode: 1, wantLines: []string{
@@ -530,7 +534,7 @@ func TestRun_version(t *testing.T) {
 }
 
 func TestRun_help(t *testing.T) {
-	for _, command := range [][]string{nil, {showCmdName}, {addCmdName}, {installCmdName}, {installCmdName, "claude"}} {
+	for _, command := range [][]string{nil, {showCmdName}, {addCmdName}, {installCmdName}, {installCmdName, claudeCmdName}} {
 		t.Run(strings.Join(command, " "), func(t *testing.T) {
 			var want, stdout, stderr bytes.Buffer
 			run(append(slices.Clone(command), helpFlag), testEnv(strings.NewReader(""), &want, &stderr, nil))
@@ -578,8 +582,9 @@ func TestRun_doctor(t *testing.T) {
 }
 
 func TestRun_installClaude(t *testing.T) {
+	required := fmt.Sprintf("sviatsviatsviat/opinionated@marketplace/v%d", requiredMarketplace)
 	all := []string{
-		fmt.Sprintf("claude plugin marketplace add sviatsviatsviat/opinionated@changelog/v%s --scope=project", ownVersion(t)),
+		fmt.Sprintf("claude plugin marketplace add %s --scope=project", required),
 		"claude plugin install changelog@opinionated --scope=project",
 		"claude plugin update changelog@opinionated --scope=project",
 	}
@@ -600,7 +605,7 @@ func TestRun_installClaude(t *testing.T) {
 			if failing == len(all) {
 				wantCode, wantStderr = 0, ""
 			}
-			code := run([]string{installCmdName, "claude"}, env)
+			code := run([]string{installCmdName, claudeCmdName}, env)
 			if code != wantCode || stdout.Len() != 0 || stderr.String() != wantStderr {
 				t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit %d and stderr %q", code, &stdout, &stderr, wantCode, wantStderr)
 			}
@@ -609,6 +614,105 @@ func TestRun_installClaude(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRun_installClaude_pin(t *testing.T) {
+	pinned := func(source string) string {
+		return fmt.Sprintf(`{"extraKnownMarketplaces": {"opinionated": {"source": {%s}}}}`, source)
+	}
+	const ours = "sviatsviatsviat/opinionated"
+	repo := `"source": "github", "repo": "sviatsviatsviat/opinionated"`
+	next := requiredMarketplace + 1
+	for _, tt := range []struct {
+		name, settings, wantSource, wantErr string
+	}{
+		{name: "no settings", wantSource: fmt.Sprintf("%s@marketplace/v%d", ours, requiredMarketplace)},
+		{name: "no marketplace", settings: `{"enabledPlugins": {"changelog@opinionated": true}}`, wantSource: fmt.Sprintf("%s@marketplace/v%d", ours, requiredMarketplace)},
+		{name: "a pin to a release of changelog", settings: pinned(repo + `, "ref": "changelog/v0.3.0"`), wantSource: fmt.Sprintf("%s@marketplace/v%d", ours, requiredMarketplace)},
+		{name: "no pin", settings: pinned(repo), wantSource: fmt.Sprintf("%s@marketplace/v%d", ours, requiredMarketplace)},
+		{name: "the required pin", settings: pinned(repo + fmt.Sprintf(`, "ref": "marketplace/v%d"`, requiredMarketplace)), wantSource: fmt.Sprintf("%s@marketplace/v%d", ours, requiredMarketplace)},
+		{name: "a newer pin stays", settings: pinned(repo + fmt.Sprintf(`, "ref": "marketplace/v%d"`, next)), wantSource: fmt.Sprintf("%s@marketplace/v%d", ours, next)},
+		{name: "an older pin moves", settings: pinned(repo + fmt.Sprintf(`, "ref": "marketplace/v%d"`, requiredMarketplace-1)), wantSource: fmt.Sprintf("%s@marketplace/v%d", ours, requiredMarketplace)},
+		{name: "a branch stays", settings: pinned(repo + `, "ref": "main"`), wantSource: ours + "@main"},
+		{name: "a pin that is no number stays", settings: pinned(repo + `, "ref": "marketplace/vnext"`), wantSource: ours + "@marketplace/vnext"},
+		{name: "another repository stays", settings: pinned(`"source": "github", "repo": "someone/opinionated"`), wantSource: "someone/opinionated"},
+		{name: "another repository with a release tag stays", settings: pinned(`"source": "github", "repo": "someone/opinionated", "ref": "changelog/v0.1.0"`), wantSource: "someone/opinionated@changelog/v0.1.0"},
+		{name: "a git url stays", settings: pinned(`"source": "git", "url": "https://example.com/o.git", "ref": "changelog/v0.1.0"`), wantSource: "https://example.com/o.git#changelog/v0.1.0"},
+		{name: "a git url without a ref stays", settings: pinned(`"source": "git", "url": "https://example.com/o.git"`), wantSource: "https://example.com/o.git"},
+		{name: "a directory stays", settings: pinned(`"source": "directory", "path": "/src/opinionated"`), wantSource: "/src/opinionated"},
+		{name: "a url stays", settings: pinned(`"source": "url", "url": "https://example.com/marketplace.json"`), wantSource: "https://example.com/marketplace.json"},
+		{name: "a source of another kind is left to claude", settings: pinned(`"source": "npm", "package": "opinionated"`)},
+		{name: "settings that are no JSON", settings: "{", wantErr: "changelog: error: .claude/settings.json: "},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			var calls []string
+			env := testEnv(strings.NewReader(""), &stdout, &stderr, nil)
+			env.readSettings = func() ([]byte, error) {
+				if tt.settings == "" {
+					return nil, fs.ErrNotExist
+				}
+				return []byte(tt.settings), nil
+			}
+			env.claude = func(command *exec.Cmd) ([]byte, error) {
+				calls = append(calls, strings.Join(command.Args, " "))
+				return nil, nil
+			}
+			code := run([]string{installCmdName, claudeCmdName}, env)
+			if tt.wantErr != "" {
+				if code != 1 || len(calls) != 0 || !strings.HasPrefix(stderr.String(), tt.wantErr) {
+					t.Fatalf("exit = %d, ran %q, stderr = %q, want exit 1, no commands and stderr %q...", code, calls, &stderr, tt.wantErr)
+				}
+				return
+			}
+			want := []string{"claude plugin install changelog@opinionated --scope=project", "claude plugin update changelog@opinionated --scope=project"}
+			if tt.wantSource != "" {
+				want = slices.Insert(want, 0, fmt.Sprintf("claude plugin marketplace add %s --scope=project", tt.wantSource))
+			}
+			if code != 0 || !slices.Equal(calls, want) {
+				t.Fatalf("exit = %d, ran %q, stderr = %q, want exit 0 and %q", code, calls, &stderr, want)
+			}
+		})
+	}
+}
+
+func TestRun_installClaude_unreadableSettings(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	env := testEnv(strings.NewReader(""), &stdout, &stderr, nil)
+	env.readSettings = func() ([]byte, error) { return nil, errFake }
+	env.claude = func(*exec.Cmd) ([]byte, error) { t.Error("claude ran"); return nil, nil }
+	if code := run([]string{installCmdName, claudeCmdName}, env); code != 1 || stderr.String() != "changelog: error: fake error\n" {
+		t.Fatalf("exit = %d, stderr = %q", code, &stderr)
+	}
+}
+
+// The release commit changes the version of the plugin and the tag of its entry
+// together. The marketplace may be newer than the one this binary requires.
+func TestMarketplace_agreesWithThePlugin(t *testing.T) {
+	var marketplace struct {
+		Metadata struct{ Version string }
+		Plugins  []struct {
+			Name   string
+			Source struct{ Source, URL, Path, Ref string }
+		}
+	}
+	if err := json.Unmarshal([]byte(readText("../.claude-plugin/marketplace.json")), &marketplace); err != nil {
+		t.Fatal(err)
+	}
+	if version, err := strconv.Atoi(marketplace.Metadata.Version); err != nil || version < requiredMarketplace {
+		t.Errorf("metadata.version = %q, want a whole number of at least %d, the version this binary requires", marketplace.Metadata.Version, requiredMarketplace)
+	}
+	for _, plugin := range marketplace.Plugins {
+		if plugin.Name != "changelog" {
+			continue
+		}
+		want := "changelog/v" + ownVersion(t)
+		if plugin.Source.Source != "git-subdir" || plugin.Source.Path != "changelog/plugin" || plugin.Source.Ref != want {
+			t.Errorf("source of changelog = %+v, want git-subdir of changelog/plugin at %s", plugin.Source, want)
+		}
+		return
+	}
+	t.Error("the marketplace does not list changelog")
 }
 
 func TestSkill_namesEveryCommandButInstall(t *testing.T) {

@@ -5,15 +5,21 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 )
 
 const (
-	claude       = "claude"
-	pluginID     = "changelog@opinionated"
-	projectScope = "--scope=project"
+	claude         = "claude"
+	pluginID       = "changelog@opinionated"
+	projectScope   = "--scope=project"
+	repository     = "sviatsviatsviat/opinionated"
+	marketplace    = "opinionated"
+	marketplaceTag = "marketplace/v"
+	toolTag        = "changelog/v"
 )
 
 // Run runs a claude command and returns its stdout.
@@ -33,28 +39,101 @@ type Plugin struct {
 	Run func(command *exec.Cmd) ([]byte, error)
 	// Manifest is the plugin.json this binary was built with.
 	Manifest []byte
+	// Marketplace is the first version of the marketplace that offers the plugin
+	// at the version of this binary.
+	Marketplace int
+	// IsOlder tells whether a version is older than another.
+	IsOlder func(version, than string) bool
+	// ReadSettings returns .claude/settings.json of the project, or an error that
+	// is fs.ErrNotExist when there is none.
+	ReadSettings func() ([]byte, error)
 }
 
-// Install installs the plugin of the release of this binary, or moves an
-// installed one to it.
+// Install installs the plugin from the marketplace this binary requires, or
+// from a newer pin or another source of the project, which stay as they are.
 func (p Plugin) Install() error {
-	version, err := p.Version()
+	source, err := p.marketplaceSource()
 	if err != nil {
 		return err
 	}
-	marketplace := fmt.Sprintf("sviatsviatsviat/opinionated@changelog/v%s", version)
-	for _, command := range []*exec.Cmd{
-		//nolint:gosec // G204: the version is built into this binary
-		exec.Command(claude, "plugin", "marketplace", "add", marketplace, projectScope),
+	var commands []*exec.Cmd
+	if source != "" {
+		//nolint:gosec // G204: the source is from the settings of this project or built into this binary
+		commands = append(commands, exec.Command(claude, "plugin", "marketplace", "add", source, projectScope))
+	}
+	commands = append(commands,
 		exec.Command(claude, "plugin", "install", pluginID, projectScope),
 		// The command above leaves an installed plugin at its version.
-		exec.Command(claude, "plugin", "update", pluginID, projectScope),
-	} {
+		exec.Command(claude, "plugin", "update", pluginID, projectScope))
+	for _, command := range commands {
 		if _, err := p.Run(command); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (p Plugin) marketplaceSource() (string, error) {
+	// What claude plugin marketplace add takes: the pin of the project if it
+	// stays, else the marketplace this binary requires. Empty: add nothing.
+	required := fmt.Sprintf("%s@%s%d", repository, marketplaceTag, p.Marketplace)
+	settings, err := p.ReadSettings()
+	if errors.Is(err, fs.ErrNotExist) {
+		return required, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	var parsed struct {
+		ExtraKnownMarketplaces map[string]struct {
+			Source struct{ Source, Repo, URL, Path, Ref string }
+		}
+	}
+	if err := json.Unmarshal(settings, &parsed); err != nil {
+		return "", fmt.Errorf(".claude/settings.json: %w", err)
+	}
+	pin, ok := parsed.ExtraKnownMarketplaces[marketplace]
+	source := pin.Source
+	switch {
+	case !ok:
+		return required, nil
+	case source.Source == "github" && source.Repo == repository:
+		if !p.keeps(source.Ref) {
+			return required, nil
+		}
+		return withRef(repository, "@", source.Ref), nil
+	// Another source is the project's choice. It is added again, as a colleague
+	// has only the settings, and a source this code cannot spell is left to claude.
+	case source.Source == "github":
+		return withRef(source.Repo, "@", source.Ref), nil
+	case source.Source == "git":
+		return withRef(source.URL, "#", source.Ref), nil
+	case source.Source == "url":
+		return source.URL, nil
+	case source.Source == "directory":
+		return source.Path, nil
+	}
+	return "", nil
+}
+
+func withRef(source, separator, ref string) string {
+	if ref == "" {
+		return source
+	}
+	return fmt.Sprintf("%s%s%s", source, separator, ref)
+}
+
+func (p Plugin) keeps(ref string) bool {
+	// A marketplace version not older than the required one stays, and so does
+	// a ref that is none of our tags, such as a branch.
+	switch {
+	case ref == "" || strings.HasPrefix(ref, toolTag):
+		return false
+	case strings.HasPrefix(ref, marketplaceTag):
+		version, err := strconv.Atoi(strings.TrimPrefix(ref, marketplaceTag))
+		return err != nil || version >= p.Marketplace
+	}
+	return true
 }
 
 // Version returns the version in the manifest, which the plugin and this binary
@@ -65,8 +144,8 @@ func (p Plugin) Version() (string, error) {
 	return manifest.Version, err
 }
 
-// Check returns the version of the plugin Claude Code loads here. An error tells
-// how to fix the setup.
+// Check describes the plugin Claude Code loads here. A plugin newer than
+// changelog passes and says so. An error tells how to fix the setup.
 func (p Plugin) Check() (string, error) {
 	own, err := p.Version()
 	if err != nil {
@@ -91,14 +170,16 @@ func (p Plugin) Check() (string, error) {
 		switch {
 		case !plugin.Enabled:
 			return "", errors.New("the Claude Code plugin is disabled; enable it with: claude plugin enable " + pluginID)
-		case plugin.Version != own:
+		case plugin.Version == own:
+			return plugin.Version, nil
+		case p.IsOlder(plugin.Version, own):
 			otherScope := ""
 			if plugin.Scope != "project" {
 				otherScope = fmt.Sprintf(", then: claude plugin update %s --scope=%s", pluginID, plugin.Scope)
 			}
-			return "", fmt.Errorf("the Claude Code plugin is %s but changelog is %s; update changelog if it is older, then use: changelog install claude%s", plugin.Version, own, otherScope)
+			return "", fmt.Errorf("the Claude Code plugin is %s but changelog is %s; use: changelog install claude%s", plugin.Version, own, otherScope)
 		}
-		return plugin.Version, nil
+		return fmt.Sprintf("%s, newer than changelog %s, which can be updated", plugin.Version, own), nil
 	}
 	return "", errors.New("the Claude Code plugin is not installed for this directory; install it with: changelog install claude")
 }

@@ -1,6 +1,7 @@
 package a
 
-/* inline. // want `unexported declaration` */ func inline() {}
+/* inline. // want `unexported declaration` */
+func inline() {}
 
 func final() {}
 
