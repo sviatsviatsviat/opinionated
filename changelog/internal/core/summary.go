@@ -13,7 +13,7 @@ func Summary(source []byte, kind string, n int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	text := []rune(strings.Join(strings.Fields(e.Text(source)), " "))
+	text := []rune(collapse(e.Text(source)))
 	if len(text) > summaryRunes {
 		return fmt.Sprintf("%s %d: %s…", strings.ToLower(k.Name), n, strings.TrimSpace(string(text[:summaryRunes]))), nil
 	}

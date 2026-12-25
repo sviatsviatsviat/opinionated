@@ -48,6 +48,7 @@ func Check(c *Changelog) []Finding {
 	for i, s := range c.Sections {
 		findings = append(findings, checkKinds(s)...)
 		if i == 0 && s.Title == unreleased {
+			findings = append(findings, checkRepeats(c, s)...)
 			continue
 		}
 		r, ok := parseRelease(s)
@@ -105,6 +106,18 @@ func checkKinds(s Section) []Finding {
 			findings = append(findings, Finding{Line: kind.Line, Message: fmt.Sprintf(`"### %s" must be one of %s`, kind.Name, strings.Join(kindNames, ", "))})
 		case slices.IndexFunc(s.Kinds, func(k Kind) bool { return k.Name == kind.Name }) != i:
 			findings = append(findings, Finding{Line: kind.Line, Message: fmt.Sprintf(`"### %s" appears twice in the section`, kind.Name)})
+		}
+	}
+	return findings
+}
+
+func checkRepeats(c *Changelog, s Section) []Finding {
+	var findings []Finding
+	for _, kind := range s.Kinds {
+		for i, e := range kind.Entries {
+			if n := repeated(c.source, Kind{Entries: kind.Entries[:i]}, e.Text(c.source)); n > 0 {
+				findings = append(findings, Finding{Line: line(c.source, e.Offset), Message: fmt.Sprintf("entry %d under %s repeats entry %d", e.Number, kind.Name, n)})
+			}
 		}
 	}
 	return findings

@@ -11,6 +11,7 @@ import (
 type Changelog struct {
 	Sections []Section
 	end      int
+	source   []byte
 }
 
 // Find returns the section of version, ignoring case and a leading v, such as "unreleased" or "v1.2.0".
