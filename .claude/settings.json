@@ -1,13 +1,14 @@
 {
   "enabledPlugins": {
-    "changelog@opinionated": true
+    "changelog@opinionated": true,
+    "conventional-commits@opinionated": true
   },
   "extraKnownMarketplaces": {
     "opinionated": {
       "source": {
         "source": "github",
         "repo": "sviatsviatsviat/opinionated",
-        "ref": "marketplace/v1"
+        "ref": "marketplace/v3"
       }
     }
   }
